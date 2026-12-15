@@ -1,0 +1,133 @@
+# mgsrip — batch model ripper for Metal Gear Solid (PS1)
+
+Rips every 3D model of the PlayStation version of *Metal Gear Solid* (characters, weapons,
+props, vehicles, map pieces: every `.kmd` file, and the models packed in `.zmd` files) from
+the game's `STAGE.DIR` into ready-to-upload folders, one per model, each containing
+
+| file | contents |
+|---|---|
+| `<name>.gltf` + `<name>.bin` | glTF 2.0: the model in its rest pose; skinned to a skeleton (one joint per model part) when it has joints |
+| `<name>.dae` | COLLADA 1.4.1, same content |
+| `<name>.obj` / `.mtl` | Wavefront OBJ, rest pose, one object per model part |
+| `<texture>.png` | the model's textures, under their original names (shared by all three formats) |
+| `preview.glb` | with `--preview`: the same model in a single binary glTF with its textures inside, for online previews |
+
+and a `manifest.tsv` in the output folder listing every model (name, original file, the
+stages it appears in, joint/part/polygon counts, textures, missing textures, and
+`weld_gap`: how far, in game units, the welded vertices move from their stored position to
+the parent vertex they're drawn at; small values mean the seams were joined as the game
+does), plus `warnings.txt` when something couldn't be read.
+
+None of the formats contain their textures: they reference the PNG files beside them,
+since The Models Resource wants textures as separate files. Keep the PNGs next to the
+models when moving them. The one exception is `preview.glb` (with `--preview`).
+
+No GUI needed: plain Python 3.9+ with `numpy` and `Pillow`.
+
+## Install
+
+```
+pip install numpy pillow
+git clone https://github.com/Joy-Division/JoyDict      # optional, for real file names (see below)
+```
+
+## Usage
+
+```
+python mgsrip.py "Metal Gear Solid (Disc 1).cue" -o mgs_models
+python mgsrip.py disc1.cue disc2.cue -o mgs_models               # both discs, duplicates merged
+python mgsrip.py STAGE.DIR -o mgs_models                         # just the STAGE.DIR file
+python mgsrip.py path/to/extracted_stages -o mgs_models          # files already extracted, see below
+python mgsrip.py STAGE.DIR -o mgs_models --only "sne_*,mgrex*"   # some models only
+python mgsrip.py STAGE.DIR --list                                # what's in each stage
+python mgsrip.py STAGE.DIR --dump raw_files                      # every stage's raw files
+```
+
+Inputs can be `.cue`, raw `.bin` (2352-byte sectors), `.iso`, `.bin.ecm` (decoded to a
+temporary `.bin` first, which needs as much free space as the `.bin`), `STAGE.DIR` itself,
+a folder containing `STAGE.DIR`, or a folder of already-extracted files (one sub-folder per
+stage, files named either by their hash, e.g. `4d5f.kmd`, or by their real name, e.g.
+`box_01.kmd`; `.dar` archives are opened). `.chd` / `.pbp` images must be converted to
+`.bin/.cue` first (e.g. `chdman extractcd`). Several inputs can be given at once; a model
+that's identical (same geometry, same textures) in several stages or on both discs is
+written once, and `manifest.tsv` lists every stage it appears in.
+
+| option | effect |
+|---|---|
+| `-o DIR` | output folder (default `mgs_models`) |
+| `--names DIR` | a JoyDict clone, for real file names (default: `JoyDict` next to `mgsrip.py` or in the current folder) |
+| `--extra-names FILE` | more file names to recognise (one per line, e.g. `snake.kmd`) |
+| `--only LIST` | comma-separated model names, stage names or hashes to rip; `*` and `?` wildcards work |
+| `--stages LIST` | only read these stages (names or wildcards) |
+| `--flat` | put the model folders directly in the output folder instead of `<stage>/<model>` |
+| `--scale S` | metres per game unit (default 0.001: the game works in millimetres) |
+| `--preview` | also write `preview.glb` in each folder |
+| `--keep-duplicates` | write a model again for every stage it appears in |
+| `--normals auto\|keep\|flip` | the stored normals: turn them round if most point away from their faces (default), keep them, or always turn them round |
+| `--no-gltf`, `--no-dae`, `--no-obj` | skip those formats |
+| `--list` | list the stages and how many files of each kind they hold, write nothing |
+| `--dump DIR` | write every stage's raw files to `DIR/<stage>/` and stop |
+| `-q` | don't print every model / warning (warnings still go to `warnings.txt`) |
+
+### Names
+
+The game stores no file names, only 16-bit hashes of them. The real names come from the
+[JoyDict](https://github.com/Joy-Division/JoyDict) project; clone it next to `mgsrip.py`
+(or pass `--names path/to/JoyDict`). Without it every model and texture is named after its
+hash (`4d5f`, `tex_a0be`). Models are put in `<stage>/<name>/`, the stage being the first
+one the model appears in; when two different models share a name, the later ones get the
+stage name added (`name_s03a`).
+
+### Output details
+
+* **Axes and scale**: Y up, metres (1 game unit = 1 mm, change with `--scale`).
+* **Skeleton**: a model whose parts are linked to each other (characters, Metal Gear REX,
+  the Hind, weapons with moving parts...) is one mesh skinned to a skeleton: one joint per
+  part (`joint_00`, `joint_01`...), at the part's pivot, each vertex bound fully to its
+  part's joint. The game welds the seams between body parts by drawing some vertices of a
+  part where a vertex of its parent part is; those vertices are bound to the parent's joint,
+  so the seams stay closed when the joints are rotated. The rest pose is the pose the parts
+  are stored in (no rotation). Models without linked parts (map pieces, most props) are a
+  plain mesh.
+* **Extra meshes**: some parts aren't joints themselves but are drawn with one (the game's
+  "extend" meshes); they're bound to that joint.
+* **Materials**: one per texture (and per drawing mode), named after the texture. The PS1's
+  colour 0 (pure black) is transparent: textures that use it get alpha-masked materials
+  (`alphaMode MASK`). Semi-transparent parts get alpha-blended materials with alpha 0.5
+  (0.25 for the PS1's "quarter" mode), named `<texture>_blend` / `_add` / `_sub` /
+  `_quarter` after the PS1 blend mode, since additive and subtractive blending can't be
+  expressed in these formats. Double-sided parts get `doubleSided` materials (`_2s`),
+  unlit parts `KHR_materials_unlit` (`_unlit`). Textures are sampled with nearest-neighbour
+  filtering.
+* **UVs**: the game stores UVs in 1/256ths of the texture and rounds them down to whole
+  texels; the export does the same.
+* **Textures from elsewhere**: a model can use textures loaded by another stage (e.g. the
+  resident ones loaded at start-up). mgsrip looks in the model's own stage first, then in
+  `init` / resident data, then anywhere. Textures that can't be found are listed in
+  `manifest.tsv` and `warnings.txt`, and the faces using them get an untextured material
+  named `missing_<texture>`.
+
+### Not (yet) supported
+
+* Animations (`.oar` motion archives) and cutscene motion data (`DEMO.DAT`).
+* Assembling whole maps: every map piece (`01a_r1`, `01a_o1`...) is ripped as its own model,
+  in the map's coordinates, so the pieces of a map line up when imported together.
+* The PC version (*Integral*), which uses different file formats.
+
+## How it works
+
+| file | |
+|---|---|
+| `mgsrip.py` | command line, texture lookup, duplicate merging, manifest |
+| `stagedir.py` | `STAGE.DIR` stage table, stage headers (cache / nocache / resident / sound regions), `.dar` archives |
+| `kmd.py` | `.kmd` models and `.zmd` model packs |
+| `pcx.py` | the game's `.pcx` textures (4/8-bit PCX with a PS1 upload header) |
+| `names.py` | `GV_StrCode` file-name hash and JoyDict lookup |
+| `export.py` | glTF / COLLADA / OBJ writers |
+| `discimage.py`, `ecm.py` | reading files from PS1 disc images (from FFTrip) |
+| `tools/make_test_stagedir.py` | builds a small made-up `STAGE.DIR` to test with |
+| `tools/render_gltf.py` | software-renders a `.gltf` to a PNG (from FFTrip, plus skinning) |
+
+The file formats were worked out from the [mgs_reversing](https://github.com/FoxdieTeam/mgs_reversing)
+decompilation of the game, [Rex](https://github.com/Jayveer/Rex) and
+[Codec](https://github.com/otac0n/Codec).

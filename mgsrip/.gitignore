@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+mgs_models/
+test/
+JoyDict/
+*.zip
