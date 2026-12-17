@@ -61,7 +61,8 @@ warning.
 | `--extra-names FILE` | more file names to recognise (one per line, e.g. `snake.kmd`) |
 | `--only LIST` | comma-separated model names, stage names or hashes to rip; `*` and `?` wildcards work |
 | `--stages LIST` | only read these stages (names or wildcards) |
-| `--flat` | put the model folders directly in the output folder instead of `<stage>/<model>` |
+| `--layout L` | output folders: `category` (default) `<category>/<label>/<model>`, `stage` `<stage>/<model>`, or `flat` `<model>` (see *Folders* below) |
+| `--flat` | same as `--layout flat` |
 | `--scale S` | metres per game unit (default 0.001: the game works in millimetres) |
 | `--preview` | also write `preview.glb` in each folder |
 | `--keep-duplicates` | write a model again for every stage it appears in |
@@ -82,9 +83,29 @@ hash (`4d5f`, `tex_a0be`).
 items, the cardboard boxes...), from the
 [mgs_reversing](https://github.com/FoxdieTeam/mgs_reversing) decompilation, for files
 JoyDict has no name for. JoyDict has almost no texture names, so most textures stay named
-by their hash. Models are put in `<stage>/<name>/`, the stage being the first
-one the model appears in; when two different models share a name, the later ones get the
-stage name added (`name_s03a`).
+by their hash. When two different models share a name, the later ones get
+the name of the stage they come from added (`name_s03a`).
+
+### Folders
+
+The original names are terse abbreviations (`sne_nude`, `mel_vest`, `ippanhei`, `nja_kat`),
+so `labels.py` holds a table that sorts them by what they are, and by default models are
+written to `<category>/<label>/<model>/`:
+
+```
+characters/Solid Snake/sne_nude/      characters/Genome Soldier/ippanhei/
+characters/Meryl Silverburgh/mel_vest/ vehicles/Metal Gear REX/mgrexw/
+weapons/Weapons/famas/                items/Cardboard boxes/cb_box/
+maps/02a/02a_r1/                      other/ceil_l1/
+```
+
+Categories are `characters`, `vehicles`, `weapons`, `items`, `maps` (map pieces by stage
+number: `02a` holds the pieces of stage `s02a` / `d02a`, including its doors, `02a_dN`)
+and `other` (map props and cutscene objects the table doesn't know). Where possible the
+table was checked against the decompilation (which character's code loads which model);
+the rest goes by the abbreviations. It's a plain list of patterns, easy to extend.
+`--layout stage` sorts by the first stage a model appears in instead, `--layout flat` not
+at all. The manifest has `category` and `label` columns either way.
 
 ### Output details
 
@@ -132,6 +153,7 @@ stage name added (`name_s03a`).
 | `pcx.py` | the game's `.pcx` textures (4/8-bit PCX with a PS1 upload header) |
 | `names.py` | `GV_StrCode` file-name hash and JoyDict lookup |
 | `names_builtin.txt` | file names from the decompilation, used when JoyDict has none |
+| `labels.py` | categories and English labels for the model names, for the output folders |
 | `export.py` | glTF / COLLADA / OBJ writers |
 | `discimage.py`, `ecm.py` | reading files from PS1 disc images (from FFTrip) |
 | `tools/make_test_stagedir.py` | builds a small made-up `STAGE.DIR` to test with |

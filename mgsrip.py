@@ -24,6 +24,7 @@ from collections import Counter, OrderedDict, defaultdict
 import discimage
 import export
 import kmd
+import labels
 import names as namesmod
 import pcx
 import stagedir
@@ -32,6 +33,7 @@ from stagedir import StageFile, ext_name
 VERSION = "0.1"
 MODEL_EXTS = ("k", "z")
 SAFE = re.compile(r"[^A-Za-z0-9_.\-]")
+FOLDER_SAFE = re.compile(r"[^A-Za-z0-9_.\- ]")
 
 
 def log(*a):
@@ -223,8 +225,10 @@ def main(argv=None):
                     "e.g. snake.kmd) to recognise")
     ap.add_argument("--only", help="comma-separated model names / glob patterns / stage names to rip")
     ap.add_argument("--stages", help="comma-separated stage names (or globs) to read")
-    ap.add_argument("--flat", action="store_true", help="one folder per model directly in the output "
-                    "folder, instead of <stage>/<model>")
+    ap.add_argument("--layout", choices=["category", "stage", "flat"], default="category",
+                    help="output folders: category (default: <category>/<label>/<model>, e.g. "
+                    "characters/Solid Snake/sne_nude, maps/02a/02a_r1), stage (<stage>/<model>) or flat (<model>)")
+    ap.add_argument("--flat", action="store_true", help="same as --layout flat")
     ap.add_argument("--scale", type=float, default=0.001, help="metres per game unit (default 0.001: the "
                     "game works in millimetres)")
     ap.add_argument("--preview", action="store_true", help="also write preview.glb (textures embedded) in "
@@ -326,7 +330,14 @@ def main(argv=None):
                 name = "%s_%s_%d" % (base, e.stage, k)
                 k += 1
         used[name] = e
-        folder = os.path.join(a.out, name) if a.flat else os.path.join(a.out, SAFE.sub("_", e.stage), name)
+        category, lab = labels.label(e.name)
+        layout = "flat" if a.flat else a.layout
+        if layout == "flat":
+            folder = os.path.join(a.out, name)
+        elif layout == "stage":
+            folder = os.path.join(a.out, SAFE.sub("_", e.stage), name)
+        else:
+            folder = os.path.join(a.out, *[p for p in (category, FOLDER_SAFE.sub("_", lab).strip()) if p], name)
         try:
             tex_map = {}
             tnames = {}
@@ -361,7 +372,7 @@ def main(argv=None):
             missing = mesh.stats["missing_textures"]
             if missing:
                 warn("%s/%s: texture(s) not found: %s" % (e.stage, e.name, " ".join("%04x" % m for m in missing)))
-            rows.append([name, os.path.relpath(folder, a.out), e.name,
+            rows.append([name, os.path.relpath(folder, a.out), category, lab, e.name,
                          "%04x" % (e.src_file.id if e.sub is None else e.sub[1]),
                          "zmd:%04x" % e.src_file.id if e.sub else "kmd", ",".join(e.stages),
                          str(e.model.n_joints), str(len(e.model.parts)), "yes" if mesh.rigged else "no",
@@ -376,7 +387,7 @@ def main(argv=None):
             warn("%s/%s: export failed (%s: %s)" % (e.stage, e.name, type(ex).__name__, ex))
 
     with open(os.path.join(a.out, "manifest.tsv"), "w", encoding="utf-8", newline="\n") as f:
-        f.write("\t".join(["model", "folder", "file_name", "file_id", "container", "stages", "joints", "parts",
+        f.write("\t".join(["model", "folder", "category", "label", "file_name", "file_id", "container", "stages", "joints", "parts",
                            "rigged", "quads", "triangles", "welded_vertices", "weld_gap", "textures", "missing_textures",
                            "normals"]) + "\n")
         for r in rows:
