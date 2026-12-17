@@ -6,6 +6,9 @@ to mgsrip.py); without it, files are named after their hash (e.g. 4d5f.kmd).
 
 JoyDict's mgs1/stage.dir holds, per game version, .tbl files ("4d5f.k|box_01.kmd" per
 line) and .txt files (plain names), both for the whole disc and per stage folder.
+
+names_builtin.txt (next to this file) adds the model and texture names the game's own code
+refers to, from the mgs_reversing decompilation; they're used for files JoyDict doesn't know.
 """
 import os
 import re
@@ -20,6 +23,7 @@ def strcode(s):
     return h
 
 
+BUILTIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "names_builtin.txt")
 SEARCH = ("JoyDict", os.path.join("..", "JoyDict"))
 
 
@@ -41,26 +45,32 @@ class Names:
     def __init__(self, root=None, version=None):
         self.by_stage = defaultdict(lambda: defaultdict(Counter))   # stage -> key -> names
         self.glob = defaultdict(Counter)
+        self.fallback = defaultdict(Counter)                        # used when nothing else knows
         self.root = root
         if root:
             self._load(root, version)
+        if os.path.isfile(BUILTIN):
+            self.add_list(BUILTIN, fallback=True)
 
-    def add_list(self, path):
+    def add_list(self, path, fallback=False):
         """Extra names: a text file with one file name (e.g. snake.kmd) per line."""
         with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 line = line.strip()
                 if line and not line.startswith("#"):
-                    self._add(None, line.split("|")[-1].strip())
+                    self._add(None, line.split("|")[-1].strip(), fallback)
 
     def __bool__(self):
         return bool(self.glob)
 
-    def _add(self, stage, name):
+    def _add(self, stage, name, fallback=False):
         base, _, ext = name.rpartition(".")
         if not base or not ext:
             return
         key = (strcode(base), ext[0].lower())
+        if fallback:
+            self.fallback[key][base] += 1
+            return
         self.glob[key][base] += 1
         if stage:
             self.by_stage[stage][key][base] += 1
@@ -92,4 +102,6 @@ class Names:
             return self.by_stage[stage][key].most_common(1)[0][0]
         if key in self.glob:
             return self.glob[key].most_common(1)[0][0]
+        if key in self.fallback:
+            return self.fallback[key].most_common(1)[0][0]
         return None

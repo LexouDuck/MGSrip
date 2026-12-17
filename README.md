@@ -76,7 +76,13 @@ warning.
 The game stores no file names, only 16-bit hashes of them. The real names come from the
 [JoyDict](https://github.com/Joy-Division/JoyDict) project; clone it next to `mgsrip.py`
 (or pass `--names path/to/JoyDict`). Without it every model and texture is named after its
-hash (`4d5f`, `tex_a0be`). Models are put in `<stage>/<name>/`, the stage being the first
+hash (`4d5f`, `tex_a0be`).
+
+`names_builtin.txt` adds the names the game's own code refers to (Snake, the weapons and
+items, the cardboard boxes...), from the
+[mgs_reversing](https://github.com/FoxdieTeam/mgs_reversing) decompilation, for files
+JoyDict has no name for. JoyDict has almost no texture names, so most textures stay named
+by their hash. Models are put in `<stage>/<name>/`, the stage being the first
 one the model appears in; when two different models share a name, the later ones get the
 stage name added (`name_s03a`).
 
@@ -125,6 +131,7 @@ stage name added (`name_s03a`).
 | `kmd.py` | `.kmd` models and `.zmd` model packs |
 | `pcx.py` | the game's `.pcx` textures (4/8-bit PCX with a PS1 upload header) |
 | `names.py` | `GV_StrCode` file-name hash and JoyDict lookup |
+| `names_builtin.txt` | file names from the decompilation, used when JoyDict has none |
 | `export.py` | glTF / COLLADA / OBJ writers |
 | `discimage.py`, `ecm.py` | reading files from PS1 disc images (from FFTrip) |
 | `tools/make_test_stagedir.py` | builds a small made-up `STAGE.DIR` to test with |
