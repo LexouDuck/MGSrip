@@ -12,7 +12,7 @@ Axes: the game's world is already right-handed and Y-up (its camera code takes
 ones, so every face's winding is reversed.
 
 Rigged models (characters, weapons, anything with joints) are one skinned mesh: one joint
-per model part, each vertex bound fully to the joint whose part it belongs to (the welded
+per model part (named by joints.py: hips, chest, upperarm_L... for people, joint_NN else), each vertex bound fully to the joint whose part it belongs to (the welded
 "linked" vertices to the parent part's joint, as the game draws them). The bind pose is the
 model's rest pose: every joint at its stored offset from its parent, no rotation.
 
@@ -36,6 +36,7 @@ from xml.sax.saxutils import escape
 import numpy as np
 from PIL import Image
 
+import joints
 import oar as oarmod
 
 GENERATOR = "mgsrip"
@@ -96,8 +97,11 @@ def build_mesh(model, name, textures, scale, flip_normals=None, lit=False):
     mesh.scale = scale
     mesh.rigged = model.is_rigged
     nj = model.n_joints if mesh.rigged else 1
+    if mesh.rigged:
+        mesh.joint_names = joints.name_joints([model.joint_parent(j) for j in range(nj)], model.world[:nj])
+    else:
+        mesh.joint_names = ["joint_00"]
     for j in range(nj):
-        mesh.joint_names.append("joint_%02d" % j)
         p = model.joint_parent(j) if mesh.rigged else -1
         mesh.joint_parent.append(p)
         w = model.world[j] * scale if mesh.rigged else np.zeros(3)

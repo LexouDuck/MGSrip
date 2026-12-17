@@ -118,12 +118,19 @@ at all. The manifest has `category` and `label` columns either way.
   (1 game unit = 1 mm, change with `--scale`).
 * **Skeleton**: a model whose parts are linked to each other (characters, Metal Gear REX,
   the Hind, weapons with moving parts...) is one mesh skinned to a skeleton: one joint per
-  part (`joint_00`, `joint_01`...), at the part's pivot, each vertex bound fully to its
+  part, at the part's pivot, each vertex bound fully to its
   part's joint. The game welds the seams between body parts by drawing some vertices of a
   part where a vertex of its parent part is; those vertices are bound to the parent's joint,
   so the seams stay closed when the joints are rotated. The rest pose is the pose the parts
   are stored in (no rotation). Models without linked parts (map pieces, most props) are a
   plain mesh.
+* **Joint names**: the game stores none, so `joints.py` names them from the skeleton's
+  shape: a skeleton built like a person (hips with a leg going down on each side, a chest
+  with an arm on each side and a neck going up) gets `hips`, `spine`, `chest`, `neck`,
+  `head`, `upperarm_L`, `forearm_L`, `hand_L`, `thigh_L`, `shin_L`, `foot_L`... (`_L` / `_R`
+  as Blender's mirroring expects; the characters face +Z, so their left is +X). Other
+  skeletons (vehicles, animals, doors), and joints of a person the rules can't place, keep
+  numbered names (`joint_05`).
 * **Extra meshes**: some parts aren't joints themselves but are drawn with one (the game's
   "extend" meshes); they're bound to that joint.
 * **Materials**: one per texture (and per drawing mode), named after the texture. They're
@@ -197,6 +204,7 @@ from the stages it appears in instead (for the models the label table doesn't kn
 | `names.py` | `GV_StrCode` file-name hash and JoyDict lookup |
 | `names_builtin.txt` | file names from the decompilation, used when JoyDict has none |
 | `labels.py` | categories and English labels for the model names, for the output folders |
+| `joints.py` | joint names, from the skeleton's shape |
 | `export.py` | glTF / COLLADA / OBJ writers |
 | `discimage.py`, `ecm.py` | reading files from PS1 disc images (from FFTrip) |
 | `tools/make_test_stagedir.py` | builds a small made-up `STAGE.DIR` to test with |
