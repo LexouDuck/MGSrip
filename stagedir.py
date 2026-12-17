@@ -185,6 +185,27 @@ class StageDir:
             yield self.stages[i][0], self.read_stage(i)
 
 
+def find_on_disc(disc, filename, first=("MGS", "")):
+    """(name, lba, size, is_dir) of a file on the disc: looked for in the folders of `first`
+    (the game reads its data from cdrom:\\MGS\\), then in every folder."""
+    seen = set()
+    queue = list(first)
+    while queue:
+        folder = queue.pop(0)
+        if folder.upper() in seen:
+            continue
+        seen.add(folder.upper())
+        try:
+            entries = disc.listdir(folder)
+        except FileNotFoundError:
+            continue
+        for e in entries:
+            if not e[3] and e[0].upper() == filename.upper():
+                return e
+        queue += [folder + "/" + e[0] if folder else e[0] for e in entries if e[3]]
+    return None
+
+
 def open_stagedir(path, warn=print):
     """STAGE.DIR from a path: the file itself, a folder containing it, or a disc image
     (.cue/.bin/.iso/.bin.ecm). Returns (StageDir, cleanup callable)."""
@@ -210,11 +231,11 @@ def open_stagedir(path, warn=print):
     else:
         img_path = path
     disc = discimage.DiscImage(img_path)
-    entry = [e for e in disc.listdir("") if e[0].upper() == "STAGE.DIR"]
+    entry = find_on_disc(disc, "STAGE.DIR")
     if not entry:
         disc.close()
         raise FileNotFoundError("%s: no STAGE.DIR on this disc" % path)
-    _, lba, size, _ = entry[0]
+    _, lba, size, _ = entry
     src = Source(disc=disc, lba=lba, size=size, label="%s:STAGE.DIR" % os.path.basename(path))
 
     def cleanup():
