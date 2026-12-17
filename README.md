@@ -167,7 +167,9 @@ from the stages it appears in instead (for the models the label table doesn't kn
 `--anims none` no animations. The `animations` and `motion_archives` columns of
 `manifest.tsv` list what each model got.
 
-* glTF: one animation per motion, named `<archive>_<number>` (`sne_07a_03`), sampled at
+* glTF: one animation per motion, named `<archive>_<number>` (`sne_07a_03`), plus what the
+  motion is where the game's code says so (`snake_12_run_fig`, `enemy_24_sneeze`: see
+  `motion_names.py`; only Snake's main archive and the soldiers' are known), sampled at
   the game's 30 frames per second: a rotation per joint and the root joint's position.
   Every rigged model also gets `_default`, a one-frame animation of the rest pose, named so
   it sorts first (and is the one shown on import); `--anims none` leaves it out too.
@@ -205,6 +207,7 @@ from the stages it appears in instead (for the models the label table doesn't kn
 | `names_builtin.txt` | file names from the decompilation, used when JoyDict has none |
 | `labels.py` | categories and English labels for the model names, for the output folders |
 | `joints.py` | joint names, from the skeleton's shape |
+| `motion_names.py` | names of the motions the decompilation describes |
 | `export.py` | glTF / COLLADA / OBJ writers |
 | `discimage.py`, `ecm.py` | reading files from PS1 disc images (from FFTrip) |
 | `tools/make_test_stagedir.py` | builds a small made-up `STAGE.DIR` to test with |

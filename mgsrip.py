@@ -27,6 +27,7 @@ import discimage
 import export
 import kmd
 import labels
+import motion_names
 import oar as oarmod
 import names as namesmod
 import pcx
@@ -231,7 +232,7 @@ class MotionIndex:
                 if sig in seen:
                     continue
                 seen.add(sig)
-                out.append(("%s_%02d" % (x.name, i), m))
+                out.append((motion_names.motion_name(x.name, i), m))
         return out
 
 
