@@ -145,7 +145,8 @@ at all. The manifest has `category` and `label` columns either way.
   resident ones loaded at start-up). mgsrip looks in the model's own stage first, then in
   `init` / resident data, then anywhere. Textures that can't be found are listed in
   `manifest.tsv` and `warnings.txt`, and the faces using them get an untextured material
-  named `missing_<texture>`.
+  named `missing_<texture>`. Faces with texture id 0 have no texture (the game draws them with a
+  blank placeholder) and get a plain `untextured` material.
 
 ### Animations
 

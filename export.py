@@ -119,6 +119,8 @@ def build_mesh(model, name, textures, scale, flip_normals=None, lit=False):
             if any(c >= len(part.verts) for c in corners):
                 continue
             tid = int(part.texids[f]) if part.texids is not None else None
+            if tid == 0:                    # no texture: the game draws a blank placeholder
+                tid = None
             tname, tex = textures.get(tid, (None, None)) if tid is not None else (None, None)
             if tid is not None and tex is None:
                 missing.add(tid)

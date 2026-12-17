@@ -148,6 +148,7 @@ class Model:
         for p in self.parts:
             if p.texids is not None and p.n_faces:
                 ids.update(int(t) for t in p.texids)
+        ids.discard(0)                      # id 0: no texture
         return sorted(ids)
 
     def resolve_vertex(self, part_idx, v, depth=0):
