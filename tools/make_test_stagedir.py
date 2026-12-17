@@ -8,7 +8,8 @@ table, to test mgsrip without the game.
 Stages:
   init  resident .dar: texture "tst_skin" (4 bpp)
   s01a  nocache .dar: rigged "tst_man" (3 joints + 1 extra mesh, welded vertices) and its
-        motions "tst_man.oar" (a nod with root motion, a half turn),
+        motions "tst_man.oar" (a nod with root motion, a half turn), a stage script whose
+        area caption is "- Test room -",
         8 bpp texture "tst_cloth" with transparent pixels;
         cache run: static map piece "01a_r1" (semi-transparent, double-sided part),
         and a .zmd pack of two cubes "tst_cube1"/"tst_cube2"
@@ -290,6 +291,19 @@ TST_MAN_MOTIONS = [
 ]
 
 
+def gcx_string(text):
+    b = text.encode("ascii") + b"\0"
+    return b"\x07" + bytes([len(b)]) + b
+
+
+def fake_script():
+    """A stand-in stage script (.gcx): big-endian, with some strings among other bytes,
+    one of them the area caption shown on entering the area."""
+    body = b"\x60\x00\x10" + gcx_string("s02a") + b"\x01\x00\x05" + gcx_string("- Test room -") \
+        + b"\x09\x00\x00\x01\x00" + gcx_string("RATION") + b"\x00"
+    return struct.pack(">I", 4) + b"\0\0\0\0" + struct.pack(">I", len(body)) + body
+
+
 def fake_exe():
     """A stand-in for the game's executable with an easing table: 15 made-up curves (powers
     of t), the 8th of them the straight line (64 i + 15) that read_curves() looks for."""
@@ -370,7 +384,8 @@ def main():
     init = stage_block([("r", 0, "d", dar([(sc("tst_skin"), "p", tx["tst_skin"])]))])
     s01a = stage_block([
         ("n", 0, "d", dar([(sc("tst_cloth"), "p", tx["tst_cloth"]), (sc("tst_man"), "k", tst_man()),
-                           (sc("tst_man"), "o", make_oar(3, TST_MAN_MOTIONS))])),
+                           (sc("tst_man"), "o", make_oar(3, TST_MAN_MOTIONS)),
+                           (sc("scenerio"), "g", fake_script())])),
         ("c", [(sc("01a_r1"), "k", map_piece()), (sc("tst_floor"), "p", tx["tst_floor"]),
                (sc("tst_glass"), "p", tx["tst_glass"])]),
         ("n", 0, "d", dar([(sc("tst_cubes"), "z",

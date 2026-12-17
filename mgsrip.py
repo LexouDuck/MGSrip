@@ -26,6 +26,7 @@ from collections import Counter, OrderedDict, defaultdict
 import discimage
 import export
 import kmd
+import areas as areasmod
 import labels
 import motion_names
 import oar as oarmod
@@ -388,6 +389,9 @@ def main(argv=None):
     if a.anims != "none":
         log("%d motion archives" % len(motions.archives))
 
+    areas = areasmod.Areas(stages)
+    if areas.by_stage:
+        log("%d area names found in the stage scripts" % len(areas.by_stage))
     texidx = TextureIndex(stages, names, warn)
     entries = collect_models(stages, names, warn)
     log("%d models found (%.1fs)" % (len(entries), time.time() - t0))
@@ -428,11 +432,14 @@ def main(argv=None):
                 k += 1
         used[name] = e
         category, lab = labels.label(e.name)
+        if category == "maps" and re.fullmatch(r"\d\d[a-z]", lab) and areas.map(lab):
+            lab = "%s %s" % (lab, areas.map(lab))
         layout = "flat" if a.flat else a.layout
         if layout == "flat":
             folder = os.path.join(a.out, name)
         elif layout == "stage":
-            folder = os.path.join(a.out, SAFE.sub("_", e.stage), name)
+            sfolder = e.stage + (" " + areas.stage(e.stage) if areas.stage(e.stage) else "")
+            folder = os.path.join(a.out, FOLDER_SAFE.sub("_", sfolder).strip(), name)
         else:
             folder = os.path.join(a.out, *[p for p in (category, FOLDER_SAFE.sub("_", lab).strip()) if p], name)
         try:

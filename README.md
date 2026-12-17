@@ -101,14 +101,21 @@ written to `<category>/<label>/<model>/`:
 characters/Solid Snake/sne_nude/      characters/Genome Soldier/ippanhei/
 characters/Meryl Silverburgh/mel_vest/ vehicles/Metal Gear REX/mgrexw/
 weapons/Weapons/famas/                items/Cardboard boxes/cb_box/
-maps/02a/02a_r1/                      other/ceil_l1/
+maps/02a Tank hangar/02a_r1/          other/ceil_l1/
 ```
 
 Categories are `characters`, `vehicles`, `weapons`, `items`, `maps` (map pieces by stage
-number: `02a` holds the pieces of stage `s02a` / `d02a`, including its doors, `02a_dN`)
+number: `02a` holds the pieces of stage `s02a` / `d02a`, including its doors, `02a_dN`;
+named after the area, see below)
 and `other` (map props and cutscene objects the table doesn't know). Where possible the
 table was checked against the decompilation (which character's code loads which model);
 the rest goes by the abbreviations. It's a plain list of patterns, easy to extend.
+Map folders (and, with `--layout stage`, stage folders) also get the area's name, read
+from the game's own stage scripts: the caption the game shows on entering the area, e.g.
+`- Tank hangar -` in stage `s02a`'s script gives `maps/02a Tank hangar/` (`areas.py`).
+Stages whose script has no caption (cutscenes, the VR missions...) keep their number;
+captions not in the Latin alphabet (the Japanese version) are skipped.
+
 `--layout stage` sorts by the first stage a model appears in instead, `--layout flat` not
 at all. The manifest has `category` and `label` columns either way.
 
@@ -208,6 +215,7 @@ from the stages it appears in instead (for the models the label table doesn't kn
 | `labels.py` | categories and English labels for the model names, for the output folders |
 | `joints.py` | joint names, from the skeleton's shape |
 | `motion_names.py` | names of the motions the decompilation describes |
+| `areas.py` | area names, from the captions in the stage scripts (`.gcx`) |
 | `export.py` | glTF / COLLADA / OBJ writers |
 | `discimage.py`, `ecm.py` | reading files from PS1 disc images (from FFTrip) |
 | `tools/make_test_stagedir.py` | builds a small made-up `STAGE.DIR` to test with |
