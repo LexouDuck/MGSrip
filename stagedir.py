@@ -24,6 +24,7 @@ File ids are GV_StrCode() hashes of the base name; ext is the first letter of th
 extension ('k' = .kmd model, 'p' = .pcx texture, 'z' = .zmd model pack, 'o' = .oar ...).
 """
 import os
+import re
 import struct
 
 SECTOR = 2048
@@ -117,6 +118,7 @@ class StageDir:
             name, sector = struct.unpack_from("<8sI", table, i * 12)
             self.stages.append((name.split(b"\0")[0].decode("ascii", "replace"), sector))
         self.names = [n for n, _ in self.stages]
+        self.exe = None
 
     def stage_extent(self, idx):
         start = self.stages[idx][1] * SECTOR
@@ -206,6 +208,54 @@ def find_on_disc(disc, filename, first=("MGS", "")):
     return None
 
 
+EXE_NAME = re.compile(r"S[A-Z]{3}_\d{3}\.\d{2}$", re.I)
+
+
+def _boot_name(cnf):
+    m = re.search(rb"BOOT\s*=\s*cdrom:\\?([^;\s]+)", cnf, re.I)
+    return m.group(1).decode("ascii", "replace").replace("\\", "/") if m else None
+
+
+def exe_from_disc(disc):
+    """Bytes of the game's executable (named by SYSTEM.CNF), or None."""
+    cnf = find_on_disc(disc, "SYSTEM.CNF", first=("",))
+    names = []
+    if cnf:
+        b = _boot_name(disc.read(cnf[1], cnf[2]))
+        if b:
+            names.append(b.split("/")[-1])
+    for n in names:
+        e = find_on_disc(disc, n, first=("",))
+        if e:
+            return disc.read(e[1], e[2])
+    for e in disc.listdir(""):
+        if not e[3] and EXE_NAME.match(e[0]):
+            return disc.read(e[1], e[2])
+    return None
+
+
+def exe_near(path):
+    """Bytes of the game's executable from the folder of an extracted STAGE.DIR (or a
+    parent folder), or None."""
+    d = path if os.path.isdir(path) else os.path.dirname(os.path.abspath(path))
+    for _ in range(3):
+        try:
+            files = os.listdir(d)
+        except OSError:
+            return None
+        want = None
+        for f in files:
+            if f.upper() == "SYSTEM.CNF":
+                with open(os.path.join(d, f), "rb") as fh:
+                    want = _boot_name(fh.read())
+        for f in files:
+            if (want and f.upper() == want.split("/")[-1].upper()) or (not want and EXE_NAME.match(f)):
+                with open(os.path.join(d, f), "rb") as fh:
+                    return fh.read()
+        d = os.path.dirname(d)
+    return None
+
+
 def open_stagedir(path, warn=print):
     """STAGE.DIR from a path: the file itself, a folder containing it, or a disc image
     (.cue/.bin/.iso/.bin.ecm). Returns (StageDir, cleanup callable)."""
@@ -217,7 +267,9 @@ def open_stagedir(path, warn=print):
     low = path.lower()
     if low.endswith(".dir"):
         src = Source(path)
-        return StageDir(src, warn), src.close
+        sd = StageDir(src, warn)
+        sd.exe = exe_near(path)
+        return sd, src.close
     tmp = None
     import discimage
     if low.endswith(".ecm"):
@@ -237,9 +289,14 @@ def open_stagedir(path, warn=print):
         raise FileNotFoundError("%s: no STAGE.DIR on this disc" % path)
     _, lba, size, _ = entry
     src = Source(disc=disc, lba=lba, size=size, label="%s:STAGE.DIR" % os.path.basename(path))
+    sd = StageDir(src, warn)
+    try:
+        sd.exe = exe_from_disc(disc)
+    except (OSError, ValueError):
+        sd.exe = None
 
     def cleanup():
         disc.close()
         if tmp and os.path.exists(tmp):
             os.remove(tmp)
-    return StageDir(src, warn), cleanup
+    return sd, cleanup

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Dev tool: build a small synthetic STAGE.DIR (made-up models and textures in the game's
-formats) to test mgsrip without the game.
+"""Dev tool: build a small synthetic STAGE.DIR (made-up models, textures and motions in the
+game's formats), plus a SYSTEM.CNF and a stand-in executable holding a made-up easing-curve
+table, to test mgsrip without the game.
 
     python tools/make_test_stagedir.py test/STAGE.DIR
 
 Stages:
   init  resident .dar: texture "tst_skin" (4 bpp)
-  s01a  nocache .dar: rigged "tst_man" (3 joints + 1 extra mesh, welded vertices),
+  s01a  nocache .dar: rigged "tst_man" (3 joints + 1 extra mesh, welded vertices) and its
+        motions "tst_man.oar" (a nod with root motion, a half turn),
         8 bpp texture "tst_cloth" with transparent pixels;
         cache run: static map piece "01a_r1" (semi-transparent, double-sided part),
         and a .zmd pack of two cubes "tst_cube1"/"tst_cube2"
@@ -223,6 +225,84 @@ def zmd(models):
     return hdr + bytes(packs) + bytes(data)
 
 
+# ----------------------------------------------------------------------------- motions
+
+class BitWriter:
+    """Little-endian bit fields, least significant bit first, in u16 words."""
+
+    def __init__(self):
+        self.acc, self.n, self.words = 0, 0, []
+
+    def put(self, v, width):
+        if width == 0:
+            return
+        self.acc |= (v & ((1 << width) - 1)) << self.n
+        self.n += width
+        while self.n >= 16:
+            self.words.append(self.acc & 0xFFFF)
+            self.acc >>= 16
+            self.n -= 16
+
+    def done(self):
+        if self.n:
+            self.words.append(self.acc & 0xFFFF)
+        return self.words + [0]
+
+
+def make_oar(n_joint, motions):
+    """motions: [dict(root=(base_y, widths, [(dx, dy, dz)] * frames),
+                      joints=[(widths, [(dur, curve, (x, y, z))...])] * n_joint)]"""
+    table, archive = [], []
+    for m in motions:
+        base_y, rw, steps = m["root"]
+        row = [len(steps), len(archive)]
+        bw = BitWriter()
+        bw.put(rw[0] | rw[1] << 4 | rw[2] << 8, 16)
+        for st in steps:
+            for v, w in zip(st, rw):
+                bw.put(v, w)
+        archive += [base_y & 0xFFFF] + bw.done()
+        for widths, keys in m["joints"]:
+            row.append(len(archive))
+            bw = BitWriter()
+            bw.put(widths[0] | widths[1] << 4 | widths[2] << 8, 12)
+            for dur, curve, rot in keys:
+                bw.put(dur | curve << 4, 8)
+                for v, w in zip(rot, widths):
+                    bw.put(v, w)
+            archive += bw.done()
+        table += row
+    head = struct.pack("<4I", 0, n_joint, len(motions), 0)
+    return head + struct.pack("<%dH" % len(table), *table) + struct.pack("<%dH" % len(archive), *archive)
+
+
+TST_MAN_MOTIONS = [
+    # 0: nod the head (joint 1) down and back up, bob, step forward 2 units a frame
+    dict(root=(850, (4, 4, 4), [(0, (f % 4) - 2, 2) for f in range(24)]),
+         joints=[((12, 12, 12), [(15, 7, (0, 0, 0)), (15, 7, (0, 0, 0))]),
+                 ((12, 12, 12), [(4, 7, (0, 0, 0)), (10, 0, (400, 0, 0)), (10, 3, (0, 0, 0)), (1, 7, (0, 0, 0))]),
+                 ((12, 12, 12), [(12, 7, (0, 0, 0)), (12, 7, (0, 0, -600)), (1, 7, (0, 0, -600))])]),
+    # 1: turn the whole body (joint 0) half way round about Y, the shortest way across 2048
+    dict(root=(850, (0, 0, 0), [(0, 0, 0)] * 12),
+         joints=[((12, 12, 12), [(2, 7, (0, 1900, 0)), (10, 7, (0, -1900, 0)), (1, 7, (0, -1900, 0))]),
+                 ((0, 0, 0), [(15, 7, (0, 0, 0)), (15, 7, (0, 0, 0))]),
+                 ((0, 0, 0), [(15, 7, (0, 0, 0)), (15, 7, (0, 0, 0))])]),
+]
+
+
+def fake_exe():
+    """A stand-in for the game's executable with an easing table: 15 made-up curves (powers
+    of t), the 8th of them the straight line (64 i + 15) that read_curves() looks for."""
+    rows = []
+    for c in range(15):
+        if c == 7:
+            rows.append([64 * i + 15 for i in range(64)])
+        else:
+            p = 0.4 + c * 0.2
+            rows.append([min(4095, int(4096 * ((i + 1) / 64) ** p)) for i in range(64)])
+    return b"PS-X EXE" + bytes(1000) + struct.pack("<960H", *[v for r in rows for v in r]) + bytes(100)
+
+
 # ----------------------------------------------------------------------------- textures
 
 def textures():
@@ -289,7 +369,8 @@ def main():
     sc = strcode
     init = stage_block([("r", 0, "d", dar([(sc("tst_skin"), "p", tx["tst_skin"])]))])
     s01a = stage_block([
-        ("n", 0, "d", dar([(sc("tst_cloth"), "p", tx["tst_cloth"]), (sc("tst_man"), "k", tst_man())])),
+        ("n", 0, "d", dar([(sc("tst_cloth"), "p", tx["tst_cloth"]), (sc("tst_man"), "k", tst_man()),
+                           (sc("tst_man"), "o", make_oar(3, TST_MAN_MOTIONS))])),
         ("c", [(sc("01a_r1"), "k", map_piece()), (sc("tst_floor"), "p", tx["tst_floor"]),
                (sc("tst_glass"), "p", tx["tst_glass"])]),
         ("n", 0, "d", dar([(sc("tst_cubes"), "z",
@@ -309,6 +390,11 @@ def main():
     head += bytes(SECTOR - len(head))
     with open(out, "wb") as f:
         f.write(head + blob)
+    folder = os.path.dirname(os.path.abspath(out))
+    with open(os.path.join(folder, "SYSTEM.CNF"), "wb") as f:
+        f.write(b"BOOT = cdrom:\\SLUS_000.00;1\r\nTCB = 4\r\n")
+    with open(os.path.join(folder, "SLUS_000.00"), "wb") as f:
+        f.write(fake_exe())
     print("wrote", out)
 
 

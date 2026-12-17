@@ -6,8 +6,8 @@ the game's `STAGE.DIR` into ready-to-upload folders, one per model, each contain
 
 | file | contents |
 |---|---|
-| `<name>.gltf` + `<name>.bin` | glTF 2.0: the model in its rest pose; skinned to a skeleton (one joint per model part) when it has joints |
-| `<name>.dae` | COLLADA 1.4.1, same content |
+| `<name>.gltf` + `<name>.bin` | glTF 2.0: the model in its rest pose; skinned to a skeleton (one joint per model part) when it has joints, with its animations |
+| `<name>.dae` | COLLADA 1.4.1, same content (animations only with `--dae-anims`) |
 | `<name>.obj` / `.mtl` | Wavefront OBJ, rest pose, one object per model part |
 | `<texture>.png` | the model's textures, under their original names (shared by all three formats) |
 | `preview.glb` | with `--preview`: the same model in a single binary glTF with its textures inside, for online previews |
@@ -66,6 +66,10 @@ warning.
 | `--scale S` | metres per game unit (default 0.001: the game works in millimetres) |
 | `--preview` | also write `preview.glb` in each folder |
 | `--keep-duplicates` | write a model again for every stage it appears in |
+| `--anims matched\|all\|none` | motions for rigged models (see *Animations*); default `matched` |
+| `--no-root-motion` | don't move the root joint: walks stay in place, the body keeps its rest height |
+| `--dae-anims` | put the animations in the `.dae` too (can make very large files) |
+| `--exe FILE` | the game's executable (e.g. `SLUS_005.94`), for the animations' easing curves; found on the disc, or next to `STAGE.DIR`, by default |
 | `--lit` | lit materials instead of unlit ones (see *Materials*) |
 | `--normals auto\|keep\|flip` | the stored normals: turn them round if most point away from their faces (default), keep them, or always turn them round |
 | `--no-gltf`, `--no-dae`, `--no-obj` | skip those formats |
@@ -143,9 +147,37 @@ at all. The manifest has `category` and `label` columns either way.
   `manifest.tsv` and `warnings.txt`, and the faces using them get an untextured material
   named `missing_<texture>`.
 
+### Animations
+
+The game keeps each character's motions in `.oar` motion archives, named after the
+character and often a stage (`sne_07a` = Snake's motions in `s07a`, `mel03ad`, `enemy` =
+the soldiers'). By default a rigged model gets the archives named after it or after its
+character (by the same label table as the folders: `sne_nude` gets every `sne_*` archive)
+that have exactly as many joints as the model; identical motions found in several archives
+are given once. `--anims all` gives a model every archive with the right number of joints
+from the stages it appears in instead (for the models the label table doesn't know),
+`--anims none` no animations. The `animations` and `motion_archives` columns of
+`manifest.tsv` list what each model got.
+
+* glTF: one animation per motion, named `<archive>_<number>` (`sne_07a_03`), sampled at
+  the game's 30 frames per second: a rotation per joint and the root joint's position.
+* COLLADA (with `--dae-anims`): every motion one after another on one timeline, each also
+  given as an `<animation_clip>`. Characters can have hundreds of motions, so this is off
+  by default: as text, they can make a `.dae` of hundreds of MB.
+* OBJ: no animation (rest pose).
+* Root motion: the root joint moves by the motion's own steps (walks walk) and sits at the
+  motion's height above the ground (the game places a character's root that far above the
+  floor), so in the animations the ground is at y = 0, while the rest pose has the root at
+  the origin. `--no-root-motion` leaves the root where the rest pose has it.
+* Keys are exact; between keys the game eases with curves from a table in its executable,
+  which mgsrip reads from the disc (or the file given by `--exe`, or one next to
+  `STAGE.DIR`). Without it the in-betweens are straight lines (a warning says so).
+* Each motion starts from its first key. In the game a motion blends in from whatever pose
+  the character was in, which can't be known in advance.
+
 ### Not (yet) supported
 
-* Animations (`.oar` motion archives) and cutscene motion data (`DEMO.DAT`).
+* Cutscene motion data (`DEMO.DAT`).
 * Assembling whole maps: every map piece (`01a_r1`, `01a_o1`...) is ripped as its own model,
   in the map's coordinates, so the pieces of a map line up when imported together.
 * The PC version (*Integral*), which uses different file formats.
@@ -157,6 +189,7 @@ at all. The manifest has `category` and `label` columns either way.
 | `mgsrip.py` | command line, texture lookup, duplicate merging, manifest |
 | `stagedir.py` | `STAGE.DIR` stage table, stage headers (cache / nocache / resident / sound regions), `.dar` archives |
 | `kmd.py` | `.kmd` models and `.zmd` model packs |
+| `oar.py` | `.oar` motion archives |
 | `pcx.py` | the game's `.pcx` textures (4/8-bit PCX with a PS1 upload header) |
 | `names.py` | `GV_StrCode` file-name hash and JoyDict lookup |
 | `names_builtin.txt` | file names from the decompilation, used when JoyDict has none |

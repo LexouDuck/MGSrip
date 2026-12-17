@@ -25,6 +25,7 @@ import discimage
 import export
 import kmd
 import labels
+import oar as oarmod
 import names as namesmod
 import pcx
 import stagedir
@@ -72,8 +73,10 @@ def loose_files(root, warn):
 
 
 def load_inputs(paths, warn):
-    """[(source label, stage name, [StageFile])] in disc order."""
+    """([(source label, stage name, [StageFile])] in disc order, the game's executable
+    (bytes) if one was found)."""
     stages = []
+    exe = None
     seen = {}
     for path in paths:
         # the same disc given twice (e.g. "disc_1.*" matching both the .cue and the .bin)
@@ -106,11 +109,13 @@ def load_inputs(paths, warn):
             continue
         try:
             log("%s: %d stages" % (sd.src.label, len(sd.stages)))
+            if exe is None and getattr(sd, "exe", None):
+                exe = sd.exe
             for i, (name, _) in enumerate(sd.stages):
                 stages.append((sd.src.label, name, sd.read_stage(i)))
         finally:
             cleanup()
-    return stages
+    return stages, exe
 
 
 # ----------------------------------------------------------------------------- textures
@@ -161,6 +166,71 @@ class TextureIndex:
             return None
         name = self.names.lookup(tid, "p", f.stage) or ("tex_%04x" % tid)
         return dict(file=f, hash=h, tex=tex, name=SAFE.sub("_", name))
+
+
+# ----------------------------------------------------------------------------- motions
+
+class Archive:
+    def __init__(self, name, oar, stages, digest):
+        self.name, self.oar, self.stages, self.digest = name, oar, stages, digest
+
+
+class MotionIndex:
+    """The motion archives (.oar) of all stages, identical copies merged."""
+
+    def __init__(self, stages, names, curves, warn):
+        self.curves, self.warn = curves, warn
+        by_hash = OrderedDict()
+        for _, sname, files in stages:
+            for f in files:
+                if f.ext != "o":
+                    continue
+                h = hashlib.sha1(f.data).hexdigest()
+                if h in by_hash:
+                    if sname not in by_hash[h].stages:
+                        by_hash[h].stages.append(sname)
+                    continue
+                try:
+                    o = oarmod.Oar(f.data)
+                except oarmod.OarError as e:
+                    warn("%s/%s: can't read motion archive (%s)" % (sname, f.default_name(), e))
+                    continue
+                nm = names.lookup(f.id, "o", sname) or ("%04x" % f.id)
+                by_hash[h] = Archive(SAFE.sub("_", nm), o, [sname], h)
+        self.archives = list(by_hash.values())
+        self._decoded = {}
+
+    def for_model(self, e, mode):
+        """Archives for a model entry: same number of joints, and (matched) named after the
+        model or its character / (all) from one of its stages."""
+        nj = e.model.n_joints
+        cands = [x for x in self.archives if x.oar.n_joint == nj]
+        if mode == "all":
+            return [x for x in cands if set(x.stages) & set(e.stages)]
+        _, lab = labels.label(e.name)
+        return [x for x in cands if x.name == e.name or (lab and labels.motion_label(x.name) == lab)]
+
+    def motions(self, archives):
+        """[(animation name, oar.Motion)] of some archives, identical motions given once."""
+        out, seen = [], set()
+        for x in archives:
+            for i in range(x.oar.n_motion):
+                key = (x.digest, i)
+                if key not in self._decoded:
+                    try:
+                        self._decoded[key] = oarmod.decode(x.oar, i, self.curves)
+                    except oarmod.OarError as err:
+                        self.warn("%s.oar: motion %d: %s" % (x.name, i, err))
+                        self._decoded[key] = None
+                m = self._decoded[key]
+                if m is None:
+                    continue
+                sig = hashlib.sha1(m.rots.tobytes() + m.root.tobytes()).digest()
+                if sig in seen:
+                    continue
+                seen.add(sig)
+                out.append(("%s_%02d" % (x.name, i), m))
+        return out
 
 
 # ----------------------------------------------------------------------------- models
@@ -237,6 +307,16 @@ def main(argv=None):
                     "it appears in (default: identical models are written once)")
     ap.add_argument("--lit", action="store_true", help="lit materials (default: unlit, showing the "
                     "textures as they are)")
+    ap.add_argument("--anims", choices=["matched", "all", "none"], default="matched",
+                    help="motions to give rigged models: matched (default: the motion archives named "
+                    "after the model or its character, e.g. sne_07a for sne_nude), all (every archive "
+                    "for the same skeleton in the model's stages), none")
+    ap.add_argument("--no-root-motion", action="store_true", help="don't move the root joint (walks "
+                    "stay in place, the body keeps its rest height)")
+    ap.add_argument("--dae-anims", action="store_true", help="put the animations in the .dae too (one "
+                    "timeline, one clip per motion; can make very large files)")
+    ap.add_argument("--exe", help="the game's executable (e.g. SLUS_005.94), for its animation easing "
+                    "curves; found on the disc / next to STAGE.DIR by default")
     ap.add_argument("--normals", choices=["auto", "keep", "flip"], default="auto",
                     help="stored normals: auto (turn them round if most point away from their faces), "
                     "keep, flip")
@@ -265,7 +345,7 @@ def main(argv=None):
         log("names: JoyDict not found, files are named by hash (see README: --names)")
 
     t0 = time.time()
-    stages = load_inputs(a.inputs, warn)
+    stages, exe = load_inputs(a.inputs, warn)
     if not stages:
         raise SystemExit("error: nothing to read in %s" % ", ".join(a.inputs))
     if a.stages:
@@ -292,6 +372,18 @@ def main(argv=None):
         if a.dump:
             log("raw files written to %s" % a.dump)
         return 0
+
+    if a.exe:
+        with open(a.exe, "rb") as fh:
+            exe = fh.read()
+    curves = oarmod.read_curves(exe) if exe else None
+    if a.anims != "none":
+        if curves is None:
+            warn("animation easing curves not found (%s): in-betweens are straight lines, keys are exact"
+                 % ("not in the executable" if exe else "no game executable found, see --exe"))
+    motions = MotionIndex(stages, names, curves, warn)
+    if a.anims != "none":
+        log("%d motion archives" % len(motions.archives))
 
     texidx = TextureIndex(stages, names, warn)
     entries = collect_models(stages, names, warn)
@@ -355,6 +447,11 @@ def main(argv=None):
                 tex_map[tid] = (tn, t["tex"])
             flip = {"auto": None, "keep": False, "flip": True}[a.normals]
             mesh = export.build_mesh(e.model, name, tex_map, a.scale, flip, a.lit)
+            arcs = []
+            if mesh.rigged and a.anims != "none":
+                arcs = motions.for_model(e, a.anims)
+                mesh.anims = motions.motions(arcs)
+                mesh.root_motion = not a.no_root_motion
             if mesh.n_tris == 0:
                 warn("%s/%s: no polygons, skipped" % (e.stage, e.name))
                 continue
@@ -365,7 +462,7 @@ def main(argv=None):
             if not a.no_gltf:
                 export.write_gltf(folder, mesh, extras)
             if not a.no_dae:
-                export.write_dae(folder, mesh)
+                export.write_dae(folder, mesh, a.dae_anims)
             if not a.no_obj:
                 export.write_obj(folder, mesh, "Metal Gear Solid (PS1): %s" % e.name)
             if a.preview:
@@ -381,17 +478,19 @@ def main(argv=None):
                          str(e.model.n_faces), str(mesh.n_tris), str(e.model.n_linked), "%.0f" % e.model.weld_gap(),
                          ",".join(sorted({m.tex_file[:-4] for m in mesh.materials if m.tex is not None})),
                          ",".join("%04x" % m for m in missing),
-                         "flipped" if mesh.stats["normals_flipped"] else "kept"])
+                         "flipped" if mesh.stats["normals_flipped"] else "kept",
+                         str(len(mesh.anims)), ",".join(x.name for x in arcs)])
             if not a.quiet:
-                log("  %-28s %-8s %3d parts %5d tris  %s" % (name, e.stage, len(e.model.parts), mesh.n_tris,
-                                                            "rigged" if mesh.rigged else "static"))
+                log("  %-28s %-8s %3d parts %5d tris  %s%s" % (name, e.stage, len(e.model.parts), mesh.n_tris,
+                                                              "rigged" if mesh.rigged else "static",
+                                                              ", %d animations" % len(mesh.anims) if mesh.anims else ""))
         except Exception as ex:  # noqa: BLE001
             warn("%s/%s: export failed (%s: %s)" % (e.stage, e.name, type(ex).__name__, ex))
 
     with open(os.path.join(a.out, "manifest.tsv"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\t".join(["model", "folder", "category", "label", "file_name", "file_id", "container", "stages", "joints", "parts",
                            "rigged", "quads", "triangles", "welded_vertices", "weld_gap", "textures", "missing_textures",
-                           "normals"]) + "\n")
+                           "normals", "animations", "motion_archives"]) + "\n")
         for r in rows:
             f.write("\t".join(r) + "\n")
     if warnings:

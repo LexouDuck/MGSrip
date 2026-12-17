@@ -36,6 +36,8 @@ from xml.sax.saxutils import escape
 import numpy as np
 from PIL import Image
 
+import oar as oarmod
+
 GENERATOR = "mgsrip"
 ABR_NAMES = ["blend", "add", "sub", "quarter"]
 ABR_ALPHA = [0.5, 0.5, 0.5, 0.25]
@@ -70,6 +72,9 @@ class Mesh:
         self.prims = []              # per material: dict(pos, nrm, uv, joint, idx, part)
         self.joint_names, self.joint_parent, self.joint_local, self.joint_world = [], [], [], []
         self.rigged = False
+        self.anims = []              # [(name, oar.Motion)], for rigged meshes
+        self.root_motion = True      # animate the root joint's position too
+        self.scale = 1.0
         self.stats = {}
 
     @property
@@ -88,6 +93,7 @@ def build_mesh(model, name, textures, scale, flip_normals=None, lit=False):
     (else every material is unlit, showing its texture as it is)."""
     mesh = Mesh(name)
     mesh.lit = lit
+    mesh.scale = scale
     mesh.rigged = model.is_rigged
     nj = model.n_joints if mesh.rigged else 1
     for j in range(nj):
@@ -198,6 +204,38 @@ def build_mesh(model, name, textures, scale, flip_normals=None, lit=False):
     mesh.stats = dict(normals_agree=agree, normals_disagree=disagree, normals_flipped=bool(flip),
                       missing_textures=sorted(missing))
     return mesh
+
+
+# ----------------------------------------------------------------------------- animations
+
+def anim_tracks(mesh, motion):
+    """Per joint: (frames, 4) quaternions (x, y, z, w) and (frames, 3) translations, in the
+    joint's parent space, for an oar.Motion."""
+    nj = len(mesh.joint_names)
+    rots = np.zeros((motion.frames, nj, 4))
+    trans = np.zeros((motion.frames, nj, 3))
+    for j in range(nj):
+        trans[:, j] = mesh.joint_local[j]
+        cache = {}
+        prev = None
+        for f in range(motion.frames):
+            r = tuple(int(x) for x in motion.rots[f, j])
+            q = cache.get(r)
+            if q is None:
+                q = cache[r] = oarmod.quat(oarmod.rot_matrix(r))
+            if prev is not None and np.dot(q, prev) < 0:
+                q = -q
+            rots[f, j] = q
+            prev = q
+    if mesh.root_motion:
+        for j in range(nj):
+            if mesh.joint_parent[j] < 0:
+                trans[:, j] += motion.root.astype(float) * mesh.scale
+    return rots, trans
+
+
+def _constant(a):
+    return bool(np.allclose(a, a[:1], atol=1e-6))
 
 
 # ----------------------------------------------------------------------------- textures
@@ -321,12 +359,37 @@ def _gltf_doc(mesh, embed=False, extras=None):
         nodes.append(dict(name=mesh.name, mesh=0))
         scene_nodes = [0]
 
+    animations = []
+    if mesh.rigged and mesh.anims:
+        for aname, motion in mesh.anims:
+            rots, trans = anim_tracks(mesh, motion)
+            times = np.arange(motion.frames, dtype=np.float32) / oarmod.FPS
+            t_all = buf.accessor(times, 5126, "SCALAR", minmax=True)
+            t_one = None
+            samplers, channels = [], []
+            for j in range(len(mesh.joint_names)):
+                for path, data in (("rotation", rots[:, j]), ("translation", trans[:, j])):
+                    if path == "translation" and (not mesh.root_motion or mesh.joint_parent[j] >= 0):
+                        continue
+                    if _constant(data):
+                        if t_one is None:
+                            t_one = buf.accessor(times[:1], 5126, "SCALAR", minmax=True)
+                        inp, data = t_one, data[:1]
+                    else:
+                        inp = t_all
+                    out = buf.accessor(data.astype(np.float32), 5126, "VEC4" if path == "rotation" else "VEC3")
+                    samplers.append(dict(input=inp, output=out, interpolation="LINEAR"))
+                    channels.append(dict(sampler=len(samplers) - 1, target=dict(node=j, path=path)))
+            animations.append(dict(name=aname, samplers=samplers, channels=channels))
+
     doc = dict(asset=dict(version="2.0", generator=GENERATOR), scene=0,
                scenes=[dict(name=mesh.name, nodes=scene_nodes)], nodes=nodes,
                meshes=[dict(name=mesh.name, primitives=prims)], materials=materials,
                accessors=buf.accessors, bufferViews=buf.views)
     if skins:
         doc["skins"] = skins
+    if animations:
+        doc["animations"] = animations
     if images:
         doc.update(images=images, textures=textures,
                    samplers=[dict(magFilter=9728, minFilter=9728, wrapS=10497, wrapT=10497)])
@@ -416,11 +479,59 @@ def write_obj(folder, mesh, comment=""):
 
 # ----------------------------------------------------------------------------- COLLADA
 
+def _dae_animations(mesh):
+    """Every motion one after another on one timeline (each joint's transform matrix per
+    frame), each also given as an <animation_clip>."""
+    name, nj = mesh.name, len(mesh.joint_names)
+    times, mats, clips = [], [[] for _ in range(nj)], []
+    t0 = 0
+    for aname, motion in mesh.anims:
+        rots, trans = anim_tracks(mesh, motion)
+        start = t0
+        for f in range(motion.frames):
+            times.append(t0 / oarmod.FPS)
+            for j in range(nj):
+                q = rots[f, j]
+                x, y, z, w = q
+                m = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), trans[f, j, 0]],
+                              [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), trans[f, j, 1]],
+                              [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y), trans[f, j, 2]],
+                              [0, 0, 0, 1]])
+                mats[j].append(m)
+            t0 += 1
+        clips.append((aname, start / oarmod.FPS, (t0 - 1) / oarmod.FPS))
+        t0 += 1                                     # one empty frame between clips
+    n = len(times)
+    X = ["<library_animations>"]
+    for j in range(nj):
+        aid = "%s-anim-%s" % (name, mesh.joint_names[j])
+        X.append('<animation id="%s">' % aid)
+        X.append('<source id="%s-in"><float_array id="%s-in-a" count="%d">%s</float_array><technique_common>'
+                 '<accessor source="#%s-in-a" count="%d" stride="1"><param name="TIME" type="float"/></accessor>'
+                 '</technique_common></source>' % (aid, aid, n, _fl(times), aid, n))
+        X.append('<source id="%s-out"><float_array id="%s-out-a" count="%d">%s</float_array><technique_common>'
+                 '<accessor source="#%s-out-a" count="%d" stride="16"><param name="TRANSFORM" type="float4x4"/>'
+                 '</accessor></technique_common></source>' % (aid, aid, 16 * n, _fl(np.array(mats[j])), aid, n))
+        X.append('<source id="%s-interp"><Name_array id="%s-interp-a" count="%d">%s</Name_array><technique_common>'
+                 '<accessor source="#%s-interp-a" count="%d" stride="1"><param name="INTERPOLATION" type="name"/>'
+                 '</accessor></technique_common></source>' % (aid, aid, n, " ".join(["LINEAR"] * n), aid, n))
+        X.append('<sampler id="%s-s"><input semantic="INPUT" source="#%s-in"/><input semantic="OUTPUT" '
+                 'source="#%s-out"/><input semantic="INTERPOLATION" source="#%s-interp"/></sampler>'
+                 '<channel source="#%s-s" target="%s-%s/transform"/></animation>'
+                 % (aid, aid, aid, aid, aid, name, mesh.joint_names[j]))
+    X.append("</library_animations><library_animation_clips>")
+    for i, (aname, st, en) in enumerate(clips):
+        X.append('<animation_clip id="%s-clip%03d" name="%s" start="%.6g" end="%.6g">%s</animation_clip>'
+                 % (name, i, escape(aname), st, en,
+                    "".join('<instance_animation url="#%s-anim-%s"/>' % (name, jn) for jn in mesh.joint_names)))
+    X.append("</library_animation_clips>")
+    return X
+
 def _fl(a, fmt="%.6g"):
     return " ".join(fmt % x for x in np.asarray(a, float).reshape(-1))
 
 
-def write_dae(folder, mesh):
+def write_dae(folder, mesh, anims=False):
     name = mesh.name
     gid = name + "-mesh"
     X = ['<?xml version="1.0" encoding="utf-8"?>',
@@ -539,7 +650,9 @@ def write_dae(folder, mesh):
         X.append('<node id="%s-node" name="%s" type="NODE"><instance_geometry url="#%s">'
                  '<bind_material><technique_common>%s</technique_common></bind_material>'
                  '</instance_geometry></node>' % (name, escape(name), gid, bind))
-    X.append('</visual_scene></library_visual_scenes><scene><instance_visual_scene url="#scene"/></scene>'
-             '</COLLADA>')
+    X.append('</visual_scene></library_visual_scenes>')
+    if anims and mesh.rigged and mesh.anims:
+        X += _dae_animations(mesh)
+    X.append('<scene><instance_visual_scene url="#scene"/></scene></COLLADA>')
     with open(os.path.join(folder, name + ".dae"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(X) + "\n")

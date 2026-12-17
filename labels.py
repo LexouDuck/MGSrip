@@ -56,6 +56,35 @@ RULES = [
                                          "items",      "Items"),
 ]
 
+# Motion archives (.oar): named after their character, often with a stage number
+# (sne_07a = Snake in s07a, mel03ad = Meryl in d03a, enemy = the soldiers).
+MOTION_RULES = [
+    (r"sne\w*|sna\w*|snake",            "Solid Snake"),
+    (r"mel\w*|meryl",                   "Meryl Silverburgh"),
+    (r"lqd\w*|liquid",                  "Liquid Snake"),
+    (r"rev\w*|oce\w*",                  "Revolver Ocelot"),
+    (r"psy\w*",                         "Psycho Mantis"),
+    (r"nja\w*|ninja",                   "Cyborg Ninja"),
+    (r"snp\w*|sniper|wlf\w*",           "Sniper Wolf"),
+    (r"val\w*|crow",                    "Vulcan Raven"),
+    (r"ota\w*",                         "Otacon"),
+    (r"shacho\w*|ats\w*",               "Kenneth Baker"),
+    (r"joh\w*|johnny",                  "Johnny Sasaki"),
+    (r"enemy|ene\w*",                   "Genome Soldier"),
+    (r"wolfdog\w*|dog\w*",              "Wolf dog"),
+    (r"mgrex\w*",                       "Metal Gear REX"),
+]
+_MOTION = [(re.compile(rx + r"$", re.I), lab) for rx, lab in MOTION_RULES]
+
+
+def motion_label(name):
+    """Character label of a motion archive name, or ""."""
+    for rx, lab in _MOTION:
+        if rx.match(name):
+            return lab
+    return ""
+
+
 _COMPILED = [(re.compile(rx + r"$", re.I), cat, lab) for rx, cat, lab in RULES]
 
 
