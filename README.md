@@ -109,7 +109,8 @@ at all. The manifest has `category` and `label` columns either way.
 
 ### Output details
 
-* **Axes and scale**: Y up, metres (1 game unit = 1 mm, change with `--scale`).
+* **Axes and scale**: the game's own axes, which are Y up (characters face +Z), in metres
+  (1 game unit = 1 mm, change with `--scale`).
 * **Skeleton**: a model whose parts are linked to each other (characters, Metal Gear REX,
   the Hind, weapons with moving parts...) is one mesh skinned to a skeleton: one joint per
   part (`joint_00`, `joint_01`...), at the part's pivot, each vertex bound fully to its

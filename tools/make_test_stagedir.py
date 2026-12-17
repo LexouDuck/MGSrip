@@ -79,7 +79,8 @@ def make_pcx(idx, pal_rgb, bpp, flag_extra=0, vram=(320, 0), clut=(0, 480)):
 # ----------------------------------------------------------------------------- models
 
 def box(cx, cy, cz, sx, sy, sz):
-    """8 corners + 6 quads going round each face (clockwise seen from outside, y down)."""
+    """8 corners + 6 quads going round each face. The game is Y-up: positions below are
+    written with y pointing up."""
     v = []
     for z in (-1, 1):
         for y in (-1, 1):
@@ -91,10 +92,9 @@ def box(cx, cy, cz, sx, sy, sz):
 
 
 def orient(v, quads):
-    """Make each quad go clockwise on screen when seen from outside, i.e. (with y down and
-    the PS1's clockwise = front rule) its geometric normal (b-a)x(c-a) points outward... we
-    just pick the order whose normal points away from the box centre in game space with the
-    convention n = (v1-v0)x(v3-v0) pointing outward."""
+    """Order each quad so the PS1 draws it from outside: the PS1 keeps faces that are
+    clockwise on screen, i.e. whose n = (v1-v0)x(v3-v0) points away from the viewer, so n
+    must point into the box."""
     v = np.array(v, float)
     c = v.mean(axis=0)
     out = []
@@ -156,7 +156,7 @@ def box_part(center, size, tex, t, parent=-1, extend=-1, flag=0x1, link_top_to=N
     q = orient(v, q)
     ns = face_normals(v, q)
     verts = [(x, y, z, -1) for x, y, z in v]
-    if link_top_to:                      # weld the top 4 corners (y = -1) to parent vertices
+    if link_top_to:                      # weld some corners to parent vertices
         for k, pv in link_top_to.items():
             x, y, z, _ = verts[k]
             verts[k] = (x, y, z, pv)
@@ -167,17 +167,17 @@ def box_part(center, size, tex, t, parent=-1, extend=-1, flag=0x1, link_top_to=N
 
 def tst_man():
     skin, cloth = strcode("tst_skin"), strcode("tst_cloth")
-    # torso: joint 0 at origin; body from y=-1400 (top) to y=-800 (hips)... game y is down
-    torso = box_part((0, -1100, 0), (220, 300, 120), cloth, (0, -1000, 0 + 0) if False else (0, 0, 0))
+    # torso: joint 0 at the origin; body from y=800 (hips) to y=1400 (shoulders)
+    torso = box_part((0, 1100, 0), (220, 300, 120), cloth, (0, 0, 0))
     torso["verts"] = [(x, y, z, -1) for x, y, z, _ in torso["verts"]]
-    # head: joint 1, child of torso, positioned at the neck (y = -1400)
-    head = box_part((0, -150, 0), (100, 150, 100), skin, (0, -1400, 0), parent=0)
-    # arm: joint 2, child of torso at the right shoulder; its top corners welded to torso
-    # corners 1 (x+, y-, z-) and 5 (x+, y-, z+)
-    arm = box_part((60, 300, 0), (60, 300, 60), skin, (220, -1400, 0), parent=0,
-                   link_top_to={0: 1, 4: 5})
+    # head: joint 1, child of torso, positioned at the neck (y = 1400)
+    head = box_part((0, 150, 0), (100, 150, 100), skin, (0, 1400, 0), parent=0)
+    # arm: joint 2, child of torso at the shoulder, hanging down; its top corners 2 and 6
+    # (x-, y+) welded to the torso's top corners 3 and 7 (x+, y+)
+    arm = box_part((60, -300, 0), (60, 300, 60), skin, (220, 1400, 0), parent=0,
+                   link_top_to={2: 3, 6: 7})
     # extra mesh drawn with the head (a hat), index 3
-    hat = box_part((0, -330, 0), (130, 30, 130), cloth, (0, 0, 0), parent=1)
+    hat = box_part((0, 330, 0), (130, 30, 130), cloth, (0, 0, 0), parent=1)
     head["extend"] = 3
     return build_kmd([torso, head, arm, hat], 3)
 
@@ -186,14 +186,14 @@ def map_piece():
     floor_tex = strcode("tst_floor")
     v = [(-2000, 0, -2000), (2000, 0, -2000), (2000, 0, 2000), (-2000, 0, 2000)]
     floor = dict(flag=0x1, t=(0, 0, 0), parent=-1, extend=-1, verts=[(*x, -1) for x in v],
-                 faces=[(0, 3, 2, 1)], norms=[(0, -1, 0)], nfaces=[(0, 0, 0, 0)],
-                 uvs=[[(0, 0), (0, 255), (255, 255), (255, 0)]], tex=[floor_tex])
-    glass = box_part((0, -500, 0), (400, 500, 20), strcode("tst_glass"), (0, 0, 0), flag=0x1 | 0x2 | 0x400)
+                 faces=[(0, 1, 2, 3)], norms=[(0, 1, 0)], nfaces=[(0, 0, 0, 0)],
+                 uvs=[[(0, 0), (255, 0), (255, 255), (0, 255)]], tex=[floor_tex])
+    glass = box_part((0, 500, 0), (400, 500, 20), strcode("tst_glass"), (0, 0, 0), flag=0x1 | 0x2 | 0x400)
     return build_kmd([floor, glass], 2)
 
 
 def cube_kmd_def(size, tex):
-    p = box_part((0, -size, 0), (size, size, size), tex, (0, 0, 0))
+    p = box_part((0, size, 0), (size, size, size), tex, (0, 0, 0))
     return p
 
 

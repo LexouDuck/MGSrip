@@ -6,9 +6,10 @@ Turn a parsed MGS model into files:
   <texture>.png              the textures, shared by all three (never embedded)
   preview.glb (optional)     a single binary glTF with the textures inside, for previews
 
-Axes: the game's (x right, y down, z forward) become Y-up right-handed (x, -y, -z), a
-180-degree turn about X. The PS1 draws faces that are clockwise on screen, glTF the
-counter-clockwise ones, so every face's winding is reversed.
+Axes: the game's world is already right-handed and Y-up (its camera code takes
+(0, -4096, 0) as "down"), so coordinates are kept as they are; characters face +Z, glTF's
+"front". The PS1 draws the faces that are clockwise on screen, glTF the counter-clockwise
+ones, so every face's winding is reversed.
 
 Rigged models (characters, weapons, anything with joints) are one skinned mesh: one joint
 per model part, each vertex bound fully to the joint whose part it belongs to (the welded
@@ -32,7 +33,6 @@ from PIL import Image
 GENERATOR = "mgsrip"
 ABR_NAMES = ["blend", "add", "sub", "quarter"]
 ABR_ALPHA = [0.5, 0.5, 0.5, 0.25]
-FLIP = np.array([1.0, -1.0, -1.0])
 
 
 # ----------------------------------------------------------------------------- geometry
@@ -86,7 +86,7 @@ def build_mesh(model, name, textures, scale, flip_normals=None):
         mesh.joint_names.append("joint_%02d" % j)
         p = model.joint_parent(j) if mesh.rigged else -1
         mesh.joint_parent.append(p)
-        w = model.world[j] * FLIP * scale if mesh.rigged else np.zeros(3)
+        w = model.world[j] * scale if mesh.rigged else np.zeros(3)
         mesh.joint_world.append(w)
     for j in range(nj):
         p = mesh.joint_parent[j]
@@ -129,13 +129,13 @@ def build_mesh(model, name, textures, scale, flip_normals=None):
                 j, local = model.resolve_vertex(pi, c)
                 w = local + model.world[j]          # bind pose: parts at their offsets
                 cj.append(j if mesh.rigged else 0)
-                cp.append(np.asarray(w, float) * FLIP * scale)
+                cp.append(np.asarray(w, float) * scale)
             # normals
             cn = []
             have_n = part.norms is not None and part.nidx is not None and len(part.norms)
             for k in range(4):
                 if have_n and part.nidx[f][k] < len(part.norms):
-                    cn.append(part.norms[part.nidx[f][k]] * FLIP)
+                    cn.append(part.norms[part.nidx[f][k]])
                 else:
                     cn.append(None)
             # uvs
