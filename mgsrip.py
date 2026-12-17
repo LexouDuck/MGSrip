@@ -19,6 +19,8 @@ import os
 import re
 import sys
 import time
+
+import numpy as np
 from collections import Counter, OrderedDict, defaultdict
 
 import discimage
@@ -450,7 +452,9 @@ def main(argv=None):
             arcs = []
             if mesh.rigged and a.anims != "none":
                 arcs = motions.for_model(e, a.anims)
-                mesh.anims = motions.motions(arcs)
+                # "_default": the rest pose, first in name order so importers show it first
+                rest = oarmod.Motion(1, np.zeros((1, e.model.n_joints, 3), np.int32), np.zeros((1, 3), np.int32))
+                mesh.anims = [("_default", rest)] + motions.motions(arcs)
                 mesh.root_motion = not a.no_root_motion
             if mesh.n_tris == 0:
                 warn("%s/%s: no polygons, skipped" % (e.stage, e.name))
@@ -479,11 +483,11 @@ def main(argv=None):
                          ",".join(sorted({m.tex_file[:-4] for m in mesh.materials if m.tex is not None})),
                          ",".join("%04x" % m for m in missing),
                          "flipped" if mesh.stats["normals_flipped"] else "kept",
-                         str(len(mesh.anims)), ",".join(x.name for x in arcs)])
+                         str(max(0, len(mesh.anims) - 1)), ",".join(x.name for x in arcs)])
             if not a.quiet:
                 log("  %-28s %-8s %3d parts %5d tris  %s%s" % (name, e.stage, len(e.model.parts), mesh.n_tris,
                                                               "rigged" if mesh.rigged else "static",
-                                                              ", %d animations" % len(mesh.anims) if mesh.anims else ""))
+                                                              ", %d animations" % (len(mesh.anims) - 1) if len(mesh.anims) > 1 else ""))
         except Exception as ex:  # noqa: BLE001
             warn("%s/%s: export failed (%s: %s)" % (e.stage, e.name, type(ex).__name__, ex))
 

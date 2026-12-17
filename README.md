@@ -162,6 +162,8 @@ from the stages it appears in instead (for the models the label table doesn't kn
 
 * glTF: one animation per motion, named `<archive>_<number>` (`sne_07a_03`), sampled at
   the game's 30 frames per second: a rotation per joint and the root joint's position.
+  Every rigged model also gets `_default`, a one-frame animation of the rest pose, named so
+  it sorts first (and is the one shown on import); `--anims none` leaves it out too.
 * COLLADA (with `--dae-anims`): every motion one after another on one timeline, each also
   given as an `<animation_clip>`. Characters can have hundreds of motions, so this is off
   by default: as text, they can make a `.dae` of hundreds of MB.

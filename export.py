@@ -366,8 +366,7 @@ def _gltf_doc(mesh, embed=False, extras=None):
         for aname, motion in mesh.anims:
             rots, trans = anim_tracks(mesh, motion)
             times = np.arange(motion.frames, dtype=np.float32) / oarmod.FPS
-            t_all = buf.accessor(times, 5126, "SCALAR", minmax=True)
-            t_one = None
+            t_all = t_one = None
             samplers, channels = [], []
             for j in range(len(mesh.joint_names)):
                 for path, data in (("rotation", rots[:, j]), ("translation", trans[:, j])):
@@ -378,6 +377,8 @@ def _gltf_doc(mesh, embed=False, extras=None):
                             t_one = buf.accessor(times[:1], 5126, "SCALAR", minmax=True)
                         inp, data = t_one, data[:1]
                     else:
+                        if t_all is None:
+                            t_all = buf.accessor(times, 5126, "SCALAR", minmax=True)
                         inp = t_all
                     out = buf.accessor(data.astype(np.float32), 5126, "VEC4" if path == "rotation" else "VEC3")
                     samplers.append(dict(input=inp, output=out, interpolation="LINEAR"))
