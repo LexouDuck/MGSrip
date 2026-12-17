@@ -21,6 +21,7 @@ import sys
 import time
 from collections import Counter, OrderedDict, defaultdict
 
+import discimage
 import export
 import kmd
 import names as namesmod
@@ -71,7 +72,20 @@ def loose_files(root, warn):
 def load_inputs(paths, warn):
     """[(source label, stage name, [StageFile])] in disc order."""
     stages = []
+    seen = {}
     for path in paths:
+        # the same disc given twice (e.g. "disc_1.*" matching both the .cue and the .bin)
+        real = path
+        if path.lower().endswith(".cue"):
+            try:
+                real = discimage.bin_from_cue(path)
+            except (OSError, ValueError):
+                pass
+        real = os.path.normcase(os.path.realpath(real))
+        if real in seen:
+            log("%s: same disc as %s, skipped" % (path, seen[real]))
+            continue
+        seen[real] = path
         if os.path.isdir(path) and not any(n.upper() == "STAGE.DIR" for n in os.listdir(path)):
             files = loose_files(path, warn)
             by_stage = OrderedDict()
@@ -81,7 +95,13 @@ def load_inputs(paths, warn):
                 stages.append((path, s, fl))
             log("%s: %d loose files in %d folders" % (path, len(files), len(by_stage)))
             continue
-        sd, cleanup = stagedir.open_stagedir(path, warn)
+        try:
+            sd, cleanup = stagedir.open_stagedir(path, warn)
+        except (OSError, ValueError) as e:
+            if len(paths) == 1:
+                raise SystemExit("error: %s" % e)
+            warn("%s skipped: %s" % (path, e))
+            continue
         try:
             log("%s: %d stages" % (sd.src.label, len(sd.stages)))
             for i, (name, _) in enumerate(sd.stages):
@@ -240,6 +260,8 @@ def main(argv=None):
 
     t0 = time.time()
     stages = load_inputs(a.inputs, warn)
+    if not stages:
+        raise SystemExit("error: nothing to read in %s" % ", ".join(a.inputs))
     if a.stages:
         pats = [p.strip() for p in a.stages.split(",") if p.strip()]
         stages = [s for s in stages if matches(pats, s[1])]

@@ -50,7 +50,9 @@ stage, files named either by their hash, e.g. `4d5f.kmd`, or by their real name,
 `box_01.kmd`; `.dar` archives are opened). `.chd` / `.pbp` images must be converted to
 `.bin/.cue` first (e.g. `chdman extractcd`). Several inputs can be given at once; a model
 that's identical (same geometry, same textures) in several stages or on both discs is
-written once, and `manifest.tsv` lists every stage it appears in.
+written once, and `manifest.tsv` lists every stage it appears in. A `.cue` and its `.bin` given together (e.g. by
+`disc_*`) are read only once, and inputs that aren't discs or game files are skipped with a
+warning.
 
 | option | effect |
 |---|---|
