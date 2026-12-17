@@ -1,4 +1,4 @@
-# File names the game's code refers to by hash, from the KMD_/PCX_ constants of the
+# File names the game's code refers to by hash, from the KMD_/PCX_/OAR_ constants of the
 # mgs_reversing decompilation (https://github.com/FoxdieTeam/mgs_reversing,
 # source/include/strcode.h). Used when JoyDict doesn't know a name.
 
@@ -20,6 +20,7 @@ cigar.kmd
 claymore.kmd
 door2.pcx
 empty2.pcx
+enemy.oar
 fa_fl10.pcx
 famas.kmd
 fire2.pcx
@@ -50,6 +51,7 @@ rcm_l.pcx
 rifle.kmd
 smoke.pcx
 snake.kmd
+snake.oar
 sne_wet2.kmd
 socom.kmd
 socom2.kmd
