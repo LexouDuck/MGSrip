@@ -66,6 +66,7 @@ warning.
 | `--scale S` | metres per game unit (default 0.001: the game works in millimetres) |
 | `--preview` | also write `preview.glb` in each folder |
 | `--keep-duplicates` | write a model again for every stage it appears in |
+| `--lit` | lit materials instead of unlit ones (see *Materials*) |
 | `--normals auto\|keep\|flip` | the stored normals: turn them round if most point away from their faces (default), keep them, or always turn them round |
 | `--no-gltf`, `--no-dae`, `--no-obj` | skip those formats |
 | `--list` | list the stages and how many files of each kind they hold, write nothing |
@@ -121,7 +122,12 @@ at all. The manifest has `category` and `label` columns either way.
   plain mesh.
 * **Extra meshes**: some parts aren't joints themselves but are drawn with one (the game's
   "extend" meshes); they're bound to that joint.
-* **Materials**: one per texture (and per drawing mode), named after the texture. The PS1's
+* **Materials**: one per texture (and per drawing mode), named after the texture. They're
+  unlit by default (`KHR_materials_unlit` in glTF, `illum 0` in OBJ; COLLADA keeps `lambert`,
+  having no portable unlit shader), so the textures show as they are. Unlike many PS1 games,
+  MGS doesn't bake lighting into vertex colours: it lights its models per vertex at run time
+  from their normals and each stage's lights, so there are no vertex colours to export;
+  `--lit` gives lit materials instead (the parts the game draws unlit stay unlit). The PS1's
   colour 0 (pure black) is transparent: textures that use it get alpha-masked materials
   (`alphaMode MASK`). Semi-transparent parts get alpha-blended materials with alpha 0.5
   (0.25 for the PS1's "quarter" mode), named `<texture>_blend` / `_add` / `_sub` /

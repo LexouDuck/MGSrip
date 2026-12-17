@@ -16,6 +16,12 @@ per model part, each vertex bound fully to the joint whose part it belongs to (t
 "linked" vertices to the parent part's joint, as the game draws them). The bind pose is the
 model's rest pose: every joint at its stored offset from its parent, no rotation.
 
+Materials are unlit (KHR_materials_unlit in glTF, illum 0 in OBJ; COLLADA has no portable
+unlit shader, so it keeps lambert like FF9rip/FFTrip), so textures show as they are, which
+is how rips are usually shown. The game itself lights its models per vertex from their
+normals and the stage's lights; with lit=True (--lit) the materials are plain lit ones,
+except for the parts the game draws unlit.
+
 Semi-transparent parts: the PS1 blends the whole polygon (50% back + 50% front for most
 textures); exported as alpha-blended materials with alpha 0.5 (0.25 for the "quarter"
 mode), named <texture>_blend / _add / _sub / _quarter so they can be fixed up by hand.
@@ -77,9 +83,11 @@ def _face_normal(a, b, c):
     return n / ln if ln > 1e-12 else np.array([0.0, 1.0, 0.0])
 
 
-def build_mesh(model, name, textures, scale, flip_normals=None):
-    """textures: {texid: (texture name, pcx.Texture or None)}"""
+def build_mesh(model, name, textures, scale, flip_normals=None, lit=False):
+    """textures: {texid: (texture name, pcx.Texture or None)}. lit: keep lit materials
+    (else every material is unlit, showing its texture as it is)."""
     mesh = Mesh(name)
+    mesh.lit = lit
     mesh.rigged = model.is_rigged
     nj = model.n_joints if mesh.rigged else 1
     for j in range(nj):
@@ -109,18 +117,19 @@ def build_mesh(model, name, textures, scale, flip_normals=None):
             if tid is not None and tex is None:
                 missing.add(tid)
             abr = tex.abr if (tex is not None and part.trans) else 0
-            key = (tid, part.trans, abr, part.bothface, part.unlit)
+            unlit = part.unlit or not lit
+            key = (tid, part.trans, abr, part.bothface, unlit)
             if key not in mat_index:
                 base = tname or ("tex_%04x" % tid if tid is not None else "untextured")
                 if tex is None and tid is not None:
                     base = "missing_" + base
                 suffix = ("_" + ABR_NAMES[abr] if part.trans else "") + ("_2s" if part.bothface else "") \
-                    + ("_unlit" if part.unlit else "")
+                    + ("_unlit" if (lit and part.unlit) else "")
                 mname = base + suffix
                 tex_file = (tname + ".png") if tex is not None else None
                 mat_index[key] = len(mesh.materials)
                 mesh.materials.append(Material(key, mname, tex_file, tex, part.trans, abr,
-                                               part.bothface, part.unlit))
+                                               part.bothface, unlit))
                 builders.append(dict(pos=[], nrm=[], uv=[], joint=[], idx=[], part=[], lut={}))
             b = builders[mat_index[key]]
             # corner positions (export space) and joints
@@ -396,7 +405,7 @@ def write_obj(folder, mesh, comment=""):
     for m in mesh.materials:
         M += ["", "newmtl %s" % m.name, "Ka 1.000 1.000 1.000",
               "Kd 1.000 1.000 1.000" if m.tex is not None else "Kd 0.800 0.800 0.800",
-              "Ks 0.000 0.000 0.000", "d %.3f" % m.alpha, "illum 1"]
+              "Ks 0.000 0.000 0.000", "d %.3f" % m.alpha, "illum 0" if m.unlit else "illum 1"]
         if m.tex is not None:
             M.append("map_Kd %s" % m.tex_file)
             if m.alpha_mode == "MASK":

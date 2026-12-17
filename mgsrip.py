@@ -235,6 +235,8 @@ def main(argv=None):
                     "each folder, for online previews")
     ap.add_argument("--keep-duplicates", action="store_true", help="write a model again for every stage "
                     "it appears in (default: identical models are written once)")
+    ap.add_argument("--lit", action="store_true", help="lit materials (default: unlit, showing the "
+                    "textures as they are)")
     ap.add_argument("--normals", choices=["auto", "keep", "flip"], default="auto",
                     help="stored normals: auto (turn them round if most point away from their faces), "
                     "keep, flip")
@@ -352,7 +354,7 @@ def main(argv=None):
                 tnames[tn] = t["hash"]
                 tex_map[tid] = (tn, t["tex"])
             flip = {"auto": None, "keep": False, "flip": True}[a.normals]
-            mesh = export.build_mesh(e.model, name, tex_map, a.scale, flip)
+            mesh = export.build_mesh(e.model, name, tex_map, a.scale, flip, a.lit)
             if mesh.n_tris == 0:
                 warn("%s/%s: no polygons, skipped" % (e.stage, e.name))
                 continue
