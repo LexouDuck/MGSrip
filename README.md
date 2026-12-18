@@ -40,7 +40,7 @@ python mgsrip.py STAGE.DIR -o mgs_models                         # just the STAG
 python mgsrip.py path/to/extracted_stages -o mgs_models          # files already extracted, see below
 python mgsrip.py STAGE.DIR -o mgs_models --only "sne_*,mgrex*"   # some models only
 python mgsrip.py STAGE.DIR --list                                # what's in each stage
-python mgsrip.py STAGE.DIR --dump raw_files                      # every stage's raw files
+python mgsrip.py STAGE.DIR --dump files                          # every stage's raw files
 ```
 
 Inputs can be `.cue`, raw `.bin` (2352-byte sectors), `.iso`, `.bin.ecm` (decoded to a
@@ -74,7 +74,7 @@ warning.
 | `--normals auto\|keep\|flip` | the stored normals: turn them round if most point away from their faces (default), keep them, or always turn them round |
 | `--no-gltf`, `--no-dae`, `--no-obj` | skip those formats |
 | `--list` | list the stages and how many files of each kind they hold, write nothing |
-| `--dump DIR` | write every stage's raw files to `DIR/<stage>/` and stop |
+| `--dump files` | instead of ripping, write every stage's raw files to `<out>/_dump/files/<stage>/` (mgsrip reads that folder like the game) and stop |
 | `-q` | don't print every model / warning (warnings still go to `warnings.txt`) |
 
 ### Names

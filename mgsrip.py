@@ -10,7 +10,7 @@ textures as .png files beside them. See README.md.
     python mgsrip.py STAGE.DIR -o mgs_models --only "sne_*,mgrex*"
     python mgsrip.py disc1.cue disc2.cue -o mgs_models          # both discs, duplicates merged
     python mgsrip.py STAGE.DIR --list                            # what's in it
-    python mgsrip.py STAGE.DIR --dump raw_files                  # raw files, by stage
+    python mgsrip.py STAGE.DIR --dump files                      # raw files, by stage
 """
 import argparse
 import fnmatch
@@ -35,10 +35,12 @@ import pcx
 import stagedir
 from riplib import discimage
 from riplib import export as riplib_export
+from riplib import cli
 from riplib.log import Log
 from stagedir import StageFile, ext_name
 
 VERSION = "0.1"
+DUMPS = {"files": "the raw files of every stage, in <stage>/ folders, which mgsrip reads like the game"}
 MODEL_EXTS = ("k", "z")
 SAFE = re.compile(r"[^A-Za-z0-9_.\-]")
 FOLDER_SAFE = re.compile(r"[^A-Za-z0-9_.\- ]")
@@ -52,7 +54,7 @@ def log(*a):
 
 def loose_files(root, warn):
     """Already-extracted files: <root>/<stage>/<name>.<ext> (any depth; the folder holding a
-    file is its stage). Names may be the 4-digit hex hash (as written by --dump, Rex, etc.)
+    file is its stage). Names may be the 4-digit hex hash (as written by --dump files, Rex, etc.)
     or the real name. .dar archives are expanded."""
     out = []
     for dirpath, _, files in os.walk(root):
@@ -324,8 +326,7 @@ def main(argv=None):
     for fmt in ("gltf", "dae", "obj"):
         ap.add_argument("--no-" + fmt, action="store_true", help="don't write ." + fmt)
     ap.add_argument("--list", action="store_true", help="list stages and their files, write nothing")
-    ap.add_argument("--dump", metavar="DIR", help="write the raw files of every stage to DIR/<stage>/ "
-                    "and stop")
+    cli.add_dump(ap, DUMPS)
     ap.add_argument("-q", "--quiet", action="store_true")
     a = ap.parse_args(argv)
 
@@ -350,12 +351,13 @@ def main(argv=None):
         pats = [p.strip() for p in a.stages.split(",") if p.strip()]
         stages = [s for s in stages if matches(pats, s[1])]
 
-    if a.list or a.dump:
+    dumps = cli.dump_kinds(a, DUMPS)
+    if a.list or dumps:
         for label, sname, files in stages:
             cnt = Counter(ext_name(f.ext) for f in files)
             log("%-10s %5d files  %s" % (sname, len(files), "  ".join("%s:%d" % kv for kv in sorted(cnt.items()))))
-            if a.dump:
-                d = os.path.join(a.dump, SAFE.sub("_", sname))
+            if dumps:
+                d = os.path.join(cli.dump_folder(a.out, "files"), SAFE.sub("_", sname))
                 os.makedirs(d, exist_ok=True)
                 seen = Counter()
                 for f in files:
@@ -367,8 +369,8 @@ def main(argv=None):
                         fn = "%s~%d.%s" % (base, seen[fn], ext_name(f.ext))
                     with open(os.path.join(d, fn), "wb") as fh:
                         fh.write(f.data)
-        if a.dump:
-            log("raw files written to %s" % a.dump)
+        if dumps:
+            log("raw files written to %s" % cli.dump_folder(a.out, "files"))
         return 0
 
     if a.exe:
