@@ -18,7 +18,6 @@ import hashlib
 import os
 import re
 import sys
-import tempfile
 import time
 
 import numpy as np
@@ -327,6 +326,7 @@ def main(argv=None):
     cli.add_dump(ap, DUMPS)
     cli.add_verbose(ap)
     cli.add_blender(ap)
+    cli.add_tmp(ap)
     ap.add_argument("-q", "--quiet", action="store_true", help="print nothing but the totals (warnings still go to "
                     "warnings.txt)")
     a = ap.parse_args(argv)
@@ -344,7 +344,7 @@ def main(argv=None):
         log("names: JoyDict not found, files are named by hash (see README: --names)")
 
     t0 = time.time()
-    with tempfile.TemporaryDirectory(prefix="mgsrip_") as tmp:
+    with cli.tempdir(a, "mgsrip_") as tmp:
         stages, exe = load_inputs(a.inputs, tmp, warn)
     if not stages:
         raise SystemExit("error: nothing to read in %s" % ", ".join(a.inputs))
@@ -414,7 +414,7 @@ def main(argv=None):
     log("%d distinct models to write" % len(unique))
 
     formats = cli.formats(a)
-    blends = BlendJobs(a.blender, log=log)
+    blends = BlendJobs(a.blender, a.tmp, log)
     # folder names
     used = {}
     rows = []
