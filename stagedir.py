@@ -27,6 +27,8 @@ import os
 import re
 import struct
 
+from riplib import discimage
+
 SECTOR = 2048
 REGIONS = {ord("n"): "nocache", ord("r"): "resident", ord("s"): "sound", ord("c"): "cache"}
 EXT_NAMES = {
@@ -61,7 +63,7 @@ class StageFile:
 
 class Source:
     """Random access to the bytes of STAGE.DIR, either a plain file or a file inside a disc
-    image (read through discimage.DiscImage)."""
+    image (a riplib.discimage.DiscImage)."""
 
     def __init__(self, path=None, disc=None, lba=0, size=0, label=None):
         self.disc, self.lba = disc, lba
@@ -88,6 +90,8 @@ class Source:
     def close(self):
         if self.f is not None:
             self.f.close()
+        if self.disc is not None:
+            self.disc.close()
 
 
 def read_dar(data, stage, region, container, warn):
@@ -119,6 +123,9 @@ class StageDir:
             self.stages.append((name.split(b"\0")[0].decode("ascii", "replace"), sector))
         self.names = [n for n, _ in self.stages]
         self.exe = None
+
+    def close(self):
+        self.src.close()
 
     def stage_extent(self, idx):
         start = self.stages[idx][1] * SECTOR
@@ -187,51 +194,12 @@ class StageDir:
             yield self.stages[i][0], self.read_stage(i)
 
 
-def find_on_disc(disc, filename, first=("MGS", "")):
-    """(name, lba, size, is_dir) of a file on the disc: looked for in the folders of `first`
-    (the game reads its data from cdrom:\\MGS\\), then in every folder."""
-    seen = set()
-    queue = list(first)
-    while queue:
-        folder = queue.pop(0)
-        if folder.upper() in seen:
-            continue
-        seen.add(folder.upper())
-        try:
-            entries = disc.listdir(folder)
-        except FileNotFoundError:
-            continue
-        for e in entries:
-            if not e[3] and e[0].upper() == filename.upper():
-                return e
-        queue += [folder + "/" + e[0] if folder else e[0] for e in entries if e[3]]
-    return None
-
-
 EXE_NAME = re.compile(r"S[A-Z]{3}_\d{3}\.\d{2}$", re.I)
 
 
 def _boot_name(cnf):
     m = re.search(rb"BOOT\s*=\s*cdrom:\\?([^;\s]+)", cnf, re.I)
     return m.group(1).decode("ascii", "replace").replace("\\", "/") if m else None
-
-
-def exe_from_disc(disc):
-    """Bytes of the game's executable (named by SYSTEM.CNF), or None."""
-    cnf = find_on_disc(disc, "SYSTEM.CNF", first=("",))
-    names = []
-    if cnf:
-        b = _boot_name(disc.read(cnf[1], cnf[2]))
-        if b:
-            names.append(b.split("/")[-1])
-    for n in names:
-        e = find_on_disc(disc, n, first=("",))
-        if e:
-            return disc.read(e[1], e[2])
-    for e in disc.listdir(""):
-        if not e[3] and EXE_NAME.match(e[0]):
-            return disc.read(e[1], e[2])
-    return None
 
 
 def exe_near(path):
@@ -256,47 +224,37 @@ def exe_near(path):
     return None
 
 
-def open_stagedir(path, warn=print):
+def open_game(path, tmpdir=None, warn=print, log=print):
     """STAGE.DIR from a path: the file itself, a folder containing it, or a disc image
-    (.cue/.bin/.iso/.bin.ecm). Returns (StageDir, cleanup callable)."""
+    (.cue/.bin/.iso/.bin.ecm, read through riplib.discimage; a .ecm is decoded into tmpdir).
+    Returns a StageDir; close() it when done."""
     if os.path.isdir(path):
         for n in os.listdir(path):
             if n.upper() == "STAGE.DIR":
-                return open_stagedir(os.path.join(path, n), warn)
+                return open_game(os.path.join(path, n), tmpdir, warn, log)
         raise FileNotFoundError("%s: no STAGE.DIR in this folder" % path)
-    low = path.lower()
-    if low.endswith(".dir"):
+    if path.lower().endswith(".dir"):
         src = Source(path)
-        sd = StageDir(src, warn)
+        try:
+            sd = StageDir(src, warn)
+        except BaseException:
+            src.close()
+            raise
         sd.exe = exe_near(path)
-        return sd, src.close
-    tmp = None
-    import discimage
-    if low.endswith(".ecm"):
-        import ecm
-        import tempfile
-        fd, tmp = tempfile.mkstemp(suffix=".bin", dir=os.path.dirname(os.path.abspath(path)))
-        os.close(fd)
-        warn("decoding %s to a temporary .bin ..." % path)
-        ecm.decode(path, tmp)
-        img_path = tmp
-    else:
-        img_path = path
-    disc = discimage.DiscImage(img_path)
-    entry = find_on_disc(disc, "STAGE.DIR")
-    if not entry:
+        return sd
+    disc = discimage.open_image(path, tmpdir, log)
+    # the game reads its data from cdrom:\MGS\
+    hit = disc.find("MGS/STAGE.DIR") or disc.find("STAGE.DIR")
+    if not hit:
         disc.close()
         raise FileNotFoundError("%s: no STAGE.DIR on this disc" % path)
-    _, lba, size, _ = entry
+    _, lba, size = hit
     src = Source(disc=disc, lba=lba, size=size, label="%s:STAGE.DIR" % os.path.basename(path))
-    sd = StageDir(src, warn)
     try:
-        sd.exe = exe_from_disc(disc)
-    except (OSError, ValueError):
-        sd.exe = None
-
-    def cleanup():
-        disc.close()
-        if tmp and os.path.exists(tmp):
-            os.remove(tmp)
-    return sd, cleanup
+        sd = StageDir(src, warn)
+    except BaseException:
+        src.close()
+        raise
+    exe = disc.boot_exe()
+    sd.exe = exe[1] if exe else None
+    return sd

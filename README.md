@@ -44,7 +44,7 @@ python mgsrip.py STAGE.DIR --dump raw_files                      # every stage's
 ```
 
 Inputs can be `.cue`, raw `.bin` (2352-byte sectors), `.iso`, `.bin.ecm` (decoded to a
-temporary `.bin` first, which needs as much free space as the `.bin`), `STAGE.DIR` itself,
+temporary `.bin` first, in the system's temporary folder, which needs as much free space as the `.bin`), `STAGE.DIR` itself,
 a folder containing `STAGE.DIR`, or a folder of already-extracted files (one sub-folder per
 stage, files named either by their hash, e.g. `4d5f.kmd`, or by their real name, e.g.
 `box_01.kmd`; `.dar` archives are opened). `.chd` / `.pbp` images must be converted to
@@ -217,7 +217,7 @@ from the stages it appears in instead (for the models the label table doesn't kn
 | `motion_names.py` | names of the motions the decompilation describes |
 | `areas.py` | area names, from the captions in the stage scripts (`.gcx`) |
 | `export.py` | glTF / COLLADA / OBJ writers |
-| `discimage.py`, `ecm.py` | reading files from PS1 disc images (from FFTrip) |
+| `riplib/` | code shared by every *rip script (FF8rip, FF9rip, FFTrip, CvSotNrip, MGSrip, MPHDSrip, SotCrip, SC2rip; the same files in each): `discimage.py` + `ecm.py` read disc images (`.cue`/`.bin`/`.iso`/`.bin.ecm`), `ndsrom.py` DS ROMs |
 | `tools/make_test_stagedir.py` | builds a small made-up `STAGE.DIR` to test with |
 | `tools/render_gltf.py` | software-renders a `.gltf` to a PNG (from FFTrip, plus skinning) |
 

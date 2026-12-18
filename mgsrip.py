@@ -18,12 +18,12 @@ import hashlib
 import os
 import re
 import sys
+import tempfile
 import time
 
 import numpy as np
 from collections import Counter, OrderedDict, defaultdict
 
-import discimage
 import export
 import kmd
 import areas as areasmod
@@ -33,6 +33,7 @@ import oar as oarmod
 import names as namesmod
 import pcx
 import stagedir
+from riplib import discimage
 from stagedir import StageFile, ext_name
 
 VERSION = "0.1"
@@ -76,7 +77,7 @@ def loose_files(root, warn):
     return out
 
 
-def load_inputs(paths, warn):
+def load_inputs(paths, tmpdir, warn):
     """([(source label, stage name, [StageFile])] in disc order, the game's executable
     (bytes) if one was found)."""
     stages = []
@@ -84,13 +85,7 @@ def load_inputs(paths, warn):
     seen = {}
     for path in paths:
         # the same disc given twice (e.g. "disc_1.*" matching both the .cue and the .bin)
-        real = path
-        if path.lower().endswith(".cue"):
-            try:
-                real = discimage.bin_from_cue(path)
-            except (OSError, ValueError):
-                pass
-        real = os.path.normcase(os.path.realpath(real))
+        real = discimage.image_key(path)
         if real in seen:
             log("%s: same disc as %s, skipped" % (path, seen[real]))
             continue
@@ -105,7 +100,7 @@ def load_inputs(paths, warn):
             log("%s: %d loose files in %d folders" % (path, len(files), len(by_stage)))
             continue
         try:
-            sd, cleanup = stagedir.open_stagedir(path, warn)
+            sd = stagedir.open_game(path, tmpdir, warn, log)
         except (OSError, ValueError) as e:
             if len(paths) == 1:
                 raise SystemExit("error: %s" % e)
@@ -118,7 +113,7 @@ def load_inputs(paths, warn):
             for i, (name, _) in enumerate(sd.stages):
                 stages.append((sd.src.label, name, sd.read_stage(i)))
         finally:
-            cleanup()
+            sd.close()
     return stages, exe
 
 
@@ -349,7 +344,8 @@ def main(argv=None):
         log("names: JoyDict not found, files are named by hash (see README: --names)")
 
     t0 = time.time()
-    stages, exe = load_inputs(a.inputs, warn)
+    with tempfile.TemporaryDirectory(prefix="mgsrip_") as tmp:
+        stages, exe = load_inputs(a.inputs, tmp, warn)
     if not stages:
         raise SystemExit("error: nothing to read in %s" % ", ".join(a.inputs))
     if a.stages:
