@@ -66,7 +66,8 @@ warning.
 | `--flat` | same as `--layout flat` |
 | `--scale S` | metres per game unit (default 0.001: the game works in millimetres) |
 | `--keep-duplicates` | write a model again for every stage it appears in |
-| `--anims matched\|all\|none` | motions for rigged models (see *Animations*); default `matched` |
+| `--anims matched\|all` | motions for rigged models (see *Animations*); default `matched` |
+| `--no-anims` | no motions |
 | `--no-bones` | no skeletons: rigged models are written frozen in their rest pose, without joints or motions |
 | `--fps N` | play the motions at N frames per second (default: 30, the game's) |
 | `--no-root-motion` | don't move the root joint: walks stay in place, the body keeps its rest height |
@@ -176,7 +177,7 @@ character (by the same label table as the folders: `sne_nude` gets every `sne_*`
 that have exactly as many joints as the model; identical motions found in several archives
 are given once. `--anims all` gives a model every archive with the right number of joints
 from the stages it appears in instead (for the models the label table doesn't know),
-`--anims none` no animations. The `animations` and `motion_archives` columns of
+`--no-anims` no animations. The `animations` and `motion_archives` columns of
 `manifest.tsv` list what each model got.
 
 * glTF: one animation per motion, named `<archive>_<number>` (`sne_07a_03`), plus what the
@@ -184,7 +185,7 @@ from the stages it appears in instead (for the models the label table doesn't kn
   `motion_names.py`; only Snake's main archive and the soldiers' are known), sampled at
   the game's 30 frames per second: a rotation per joint and the root joint's position.
   Every rigged model also gets `_default`, a one-frame animation of the rest pose, named so
-  it sorts first (and is the one shown on import); `--anims none` leaves it out too.
+  it sorts first (and is the one shown on import); `--no-anims` leaves it out too.
 * COLLADA (with `--dae-anims`): every motion one after another on one timeline, each also
   given as an `<animation_clip>`. Characters can have hundreds of motions, so this is off
   by default: as text, they can make a `.dae` of hundreds of MB.

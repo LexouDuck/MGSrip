@@ -308,10 +308,11 @@ def main(argv=None):
                     "it appears in (default: identical models are written once)")
     ap.add_argument("--lit", action="store_true", help="lit materials (default: unlit, showing the "
                     "textures as they are)")
-    ap.add_argument("--anims", choices=["matched", "all", "none"], default="matched",
+    ap.add_argument("--anims", choices=["matched", "all"], default="matched",
                     help="motions to give rigged models: matched (default: the motion archives named "
                     "after the model or its character, e.g. sne_07a for sne_nude), all (every archive "
-                    "for the same skeleton in the model's stages), none")
+                    "for the same skeleton in the model's stages)")
+    cli.add_no_anims(ap)
     ap.add_argument("--no-root-motion", action="store_true", help="don't move the root joint (walks "
                     "stay in place, the body keeps its rest height)")
     ap.add_argument("--dae-anims", action="store_true", help="put the animations in the .dae too (one "
@@ -380,12 +381,12 @@ def main(argv=None):
         with open(a.exe, "rb") as fh:
             exe = fh.read()
     curves = oarmod.read_curves(exe) if exe else None
-    if a.anims != "none":
+    if not a.no_anims:
         if curves is None:
             warn("animation easing curves not found (%s): in-betweens are straight lines, keys are exact"
                  % ("not in the executable" if exe else "no game executable found, see --exe"))
     motions = MotionIndex(stages, names, curves, warn)
-    if a.anims != "none":
+    if not a.no_anims:
         log("%d motion archives" % len(motions.archives))
 
     areas = areasmod.Areas(stages)
@@ -465,7 +466,7 @@ def main(argv=None):
             flip = {"auto": None, "keep": False, "flip": True}[a.normals]
             mesh = export.build_mesh(e.model, name, tex_map, a.scale, flip, a.lit)
             arcs = []
-            if mesh.rigged and a.anims != "none":
+            if mesh.rigged and not a.no_anims:
                 arcs = motions.for_model(e, a.anims)
                 # "_default": the rest pose, first in name order so importers show it first
                 rest = oarmod.Motion(1, np.zeros((1, e.model.n_joints, 3), np.int32), np.zeros((1, 3), np.int32))
