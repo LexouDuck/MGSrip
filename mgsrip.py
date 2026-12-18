@@ -322,6 +322,7 @@ def main(argv=None):
                     help="stored normals: auto (turn them round if most point away from their faces), "
                     "keep, flip")
     cli.add_fps(ap, "30, the game's")
+    cli.add_no_bones(ap)
     cli.add_formats(ap)
     cli.add_list(ap)
     cli.add_dump(ap, DUMPS)

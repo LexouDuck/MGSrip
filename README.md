@@ -67,6 +67,7 @@ warning.
 | `--scale S` | metres per game unit (default 0.001: the game works in millimetres) |
 | `--keep-duplicates` | write a model again for every stage it appears in |
 | `--anims matched\|all\|none` | motions for rigged models (see *Animations*); default `matched` |
+| `--no-bones` | no skeletons: rigged models are written frozen in their rest pose, without joints or motions |
 | `--fps N` | play the motions at N frames per second (default: 30, the game's) |
 | `--no-root-motion` | don't move the root joint: walks stay in place, the body keeps its rest height |
 | `--dae-anims` | put the animations in the `.dae` too (can make very large files) |
