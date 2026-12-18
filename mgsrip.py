@@ -326,6 +326,7 @@ def main(argv=None):
     cli.add_list(ap)
     cli.add_dump(ap, DUMPS)
     cli.add_verbose(ap)
+    cli.add_blender(ap)
     ap.add_argument("-q", "--quiet", action="store_true", help="print nothing but the totals (warnings still go to "
                     "warnings.txt)")
     a = ap.parse_args(argv)
@@ -413,7 +414,7 @@ def main(argv=None):
     log("%d distinct models to write" % len(unique))
 
     formats = cli.formats(a)
-    blends = BlendJobs(log=log)
+    blends = BlendJobs(a.blender, log=log)
     # folder names
     used = {}
     rows = []

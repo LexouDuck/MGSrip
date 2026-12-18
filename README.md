@@ -72,7 +72,8 @@ warning.
 | `--exe FILE` | the game's executable (e.g. `SLUS_005.94`), for the animations' easing curves; found on the disc, or next to `STAGE.DIR`, by default |
 | `--lit` | lit materials instead of unlit ones (see *Materials*) |
 | `--normals auto\|keep\|flip` | the stored normals: turn them round if most point away from their faces (default), keep them, or always turn them round |
-| `--formats LIST` | what to write for each model, comma-separated: `gltf` (`.gltf` + `.bin`), `glb`, `dae`, `obj`, `blend` (made by Blender from the glTF; Blender is found on the PATH or through `BLENDER`); `none` for the textures only. Default: `gltf` (`--format` is the same option) |
+| `--formats LIST` | what to write for each model, comma-separated: `gltf` (`.gltf` + `.bin`), `glb`, `dae`, `obj`, `blend` (made by Blender from the glTF, see `--blender`); `none` for the textures only. Default: `gltf` (`--format` is the same option) |
+| `--blender PATH` | the Blender program that makes the `.blend` files of `--formats blend` (default: `$BLENDER`, `blender` on the PATH, or the usual install folders) |
 | `--list` | list the stages and how many files of each kind they hold, then the models that would be ripped (folder and name, stage and file), write nothing and stop |
 | `--dump files` | instead of ripping, write every stage's raw files to `<out>/_dump/files/<stage>/` (mgsrip reads that folder like the game) and stop |
 | `-q` | don't print every model / warning (warnings still go to `warnings.txt`) |
