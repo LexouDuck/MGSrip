@@ -67,6 +67,7 @@ warning.
 | `--scale S` | metres per game unit (default 0.001: the game works in millimetres) |
 | `--keep-duplicates` | write a model again for every stage it appears in |
 | `--anims matched\|all\|none` | motions for rigged models (see *Animations*); default `matched` |
+| `--fps N` | play the motions at N frames per second (default: 30, the game's) |
 | `--no-root-motion` | don't move the root joint: walks stay in place, the body keeps its rest height |
 | `--dae-anims` | put the animations in the `.dae` too (can make very large files) |
 | `--exe FILE` | the game's executable (e.g. `SLUS_005.94`), for the animations' easing curves; found on the disc, or next to `STAGE.DIR`, by default |

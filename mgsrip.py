@@ -321,6 +321,7 @@ def main(argv=None):
     ap.add_argument("--normals", choices=["auto", "keep", "flip"], default="auto",
                     help="stored normals: auto (turn them round if most point away from their faces), "
                     "keep, flip")
+    cli.add_fps(ap, "30, the game's")
     cli.add_formats(ap)
     cli.add_list(ap)
     cli.add_dump(ap, DUMPS)
@@ -475,7 +476,7 @@ def main(argv=None):
             os.makedirs(folder, exist_ok=True)
             extras = dict(source="Metal Gear Solid (PS1)", file="%s.%s" % (e.name, "kmd" if e.sub is None else "zmd"),
                           stages=e.stages, ripped_by="mgsrip " + VERSION)
-            model = export.to_model(mesh, extras)
+            model = cli.adjust(a, export.to_model(mesh, extras))
             riplib_export.write_model(folder, model, formats, dae_anims=a.dae_anims,
                                       comment="Metal Gear Solid (PS1): %s" % e.name, blend=blends)
             missing = mesh.stats["missing_textures"]
