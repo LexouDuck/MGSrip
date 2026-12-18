@@ -40,7 +40,7 @@ python mgsrip.py disc1.cue disc2.cue -o mgs_models               # both discs, d
 python mgsrip.py STAGE.DIR -o mgs_models                         # just the STAGE.DIR file
 python mgsrip.py path/to/extracted_stages -o mgs_models          # files already extracted, see below
 python mgsrip.py STAGE.DIR -o mgs_models --only "sne_*,mgrex*"   # some models only
-python mgsrip.py STAGE.DIR --list                                # what's in each stage
+python mgsrip.py STAGE.DIR --list                                # what would be ripped
 python mgsrip.py STAGE.DIR --dump files                          # every stage's raw files
 ```
 
@@ -73,7 +73,7 @@ warning.
 | `--lit` | lit materials instead of unlit ones (see *Materials*) |
 | `--normals auto\|keep\|flip` | the stored normals: turn them round if most point away from their faces (default), keep them, or always turn them round |
 | `--formats LIST` | what to write for each model, comma-separated: `gltf` (`.gltf` + `.bin`), `glb`, `dae`, `obj`, `blend` (made by Blender from the glTF; Blender is found on the PATH or through `BLENDER`); `none` for the textures only. Default: `gltf` (`--format` is the same option) |
-| `--list` | list the stages and how many files of each kind they hold, write nothing |
+| `--list` | list the stages and how many files of each kind they hold, then the models that would be ripped (folder and name, stage and file), write nothing and stop |
 | `--dump files` | instead of ripping, write every stage's raw files to `<out>/_dump/files/<stage>/` (mgsrip reads that folder like the game) and stop |
 | `-q` | don't print every model / warning (warnings still go to `warnings.txt`) |
 

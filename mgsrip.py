@@ -9,7 +9,7 @@ into one folder per model, each with a .gltf/.bin (or the --formats asked for: .
     python mgsrip.py "Metal Gear Solid (Disc 1).cue" -o mgs_models
     python mgsrip.py STAGE.DIR -o mgs_models --only "sne_*,mgrex*"
     python mgsrip.py disc1.cue disc2.cue -o mgs_models          # both discs, duplicates merged
-    python mgsrip.py STAGE.DIR --list                            # what's in it
+    python mgsrip.py STAGE.DIR --list                            # what would be ripped
     python mgsrip.py STAGE.DIR --dump files                      # raw files, by stage
 """
 import argparse
@@ -323,7 +323,7 @@ def main(argv=None):
                     help="stored normals: auto (turn them round if most point away from their faces), "
                     "keep, flip")
     cli.add_formats(ap)
-    ap.add_argument("--list", action="store_true", help="list stages and their files, write nothing")
+    cli.add_list(ap)
     cli.add_dump(ap, DUMPS)
     ap.add_argument("-q", "--quiet", action="store_true")
     a = ap.parse_args(argv)
@@ -369,7 +369,7 @@ def main(argv=None):
                         fh.write(f.data)
         if dumps:
             log("raw files written to %s" % cli.dump_folder(a.out, "files"))
-        return 0
+            return 0
 
     if a.exe:
         with open(a.exe, "rb") as fh:
@@ -415,7 +415,8 @@ def main(argv=None):
     # folder names
     used = {}
     rows = []
-    os.makedirs(a.out, exist_ok=True)
+    if not a.list:
+        os.makedirs(a.out, exist_ok=True)
     for e in unique.values():
         base = SAFE.sub("_", e.name)
         name = base
@@ -437,6 +438,12 @@ def main(argv=None):
             folder = os.path.join(a.out, FOLDER_SAFE.sub("_", sfolder).strip(), name)
         else:
             folder = os.path.join(a.out, *[p for p in (category, FOLDER_SAFE.sub("_", lab).strip()) if p], name)
+        if a.list:
+            internal = "%s/%s" % (e.stage, e.src_file.default_name())
+            if e.sub is not None:
+                internal += ":%04x.kmd" % e.sub[1]
+            L.listed(os.path.relpath(folder, a.out).replace(os.sep, "/"), internal)
+            continue
         try:
             tex_map = {}
             tnames = {}
@@ -487,6 +494,9 @@ def main(argv=None):
         except Exception as ex:  # noqa: BLE001
             L.fail("%s/%s" % (e.stage, e.name), ex)
 
+    if a.list:
+        L.listed_done()
+        return 0
     with open(os.path.join(a.out, "manifest.tsv"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\t".join(["model", "folder", "category", "label", "file_name", "file_id", "container", "stages", "joints", "parts",
                            "rigged", "quads", "triangles", "welded_vertices", "weld_gap", "textures", "missing_textures",
