@@ -332,6 +332,7 @@ def main(argv=None):
     cli.add_tmp(ap)
     ap.add_argument("-q", "--quiet", action="store_true", help="print nothing but the totals (warnings still go to "
                     "warnings.txt)")
+    cli.sort_help(ap, "mgsrip")
     a = ap.parse_args(argv)
 
     L = Log(quiet=a.quiet, verbose=a.verbose)

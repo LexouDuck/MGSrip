@@ -58,6 +58,15 @@ warning.
 | option | effect |
 |---|---|
 | `-o DIR` | output folder (default `mgs_models`) |
+| `--list` | list the stages and how many files of each kind they hold, then the models that would be ripped (folder and name, stage and file), write nothing and stop |
+| `--dump files` | instead of ripping, write every stage's raw files to `<out>/_dump/files/<stage>/` (mgsrip reads that folder like the game) and stop |
+| `--formats LIST` | what to write for each model, comma-separated: `gltf` (`.gltf` + `.bin`), `glb`, `dae`, `obj`, `blend` (made by Blender from the glTF, see `--blender`); `none` for the textures only. Default: `gltf` (`--format` is the same option) |
+| `--fps N` | play the motions at N frames per second (default: 30, the game's) |
+| `--no-bones` | no skeletons: rigged models are written frozen in their rest pose, without joints or motions |
+| `--no-anims` | no motions |
+| `--blender PATH` | the Blender program that makes the `.blend` files of `--formats blend` (default: `$BLENDER`, `blender` on the PATH, or the usual install folders) |
+| `--tmp DIR` | folder for temporary files (decoded `.ecm` disc images, Blender's job lists...; default: the system's temporary folder) |
+| `-v`, `--verbose` | print more: what is being done, details, and a traceback for each model that fails |
 | `--names DIR` | a JoyDict clone, for real file names (default: `JoyDict` next to `mgsrip.py` or in the current folder) |
 | `--extra-names FILE` | more file names to recognise (one per line, e.g. `snake.kmd`) |
 | `--only LIST` | comma-separated model names, stage names or hashes to rip; `*` and `?` wildcards work |
@@ -67,21 +76,12 @@ warning.
 | `--scale S` | metres per game unit (default 0.001: the game works in millimetres) |
 | `--keep-duplicates` | write a model again for every stage it appears in |
 | `--anims matched\|all` | motions for rigged models (see *Animations*); default `matched` |
-| `--no-anims` | no motions |
-| `--no-bones` | no skeletons: rigged models are written frozen in their rest pose, without joints or motions |
-| `--fps N` | play the motions at N frames per second (default: 30, the game's) |
 | `--no-root-motion` | don't move the root joint: walks stay in place, the body keeps its rest height |
 | `--dae-anims` | put the animations in the `.dae` too (can make very large files) |
 | `--exe FILE` | the game's executable (e.g. `SLUS_005.94`), for the animations' easing curves; found on the disc, or next to `STAGE.DIR`, by default |
 | `--lit` | lit materials instead of unlit ones (see *Materials*) |
 | `--normals auto\|keep\|flip` | the stored normals: turn them round if most point away from their faces (default), keep them, or always turn them round |
-| `--formats LIST` | what to write for each model, comma-separated: `gltf` (`.gltf` + `.bin`), `glb`, `dae`, `obj`, `blend` (made by Blender from the glTF, see `--blender`); `none` for the textures only. Default: `gltf` (`--format` is the same option) |
-| `--blender PATH` | the Blender program that makes the `.blend` files of `--formats blend` (default: `$BLENDER`, `blender` on the PATH, or the usual install folders) |
-| `--tmp DIR` | folder for temporary files (decoded `.ecm` disc images, Blender's job lists...; default: the system's temporary folder) |
-| `--list` | list the stages and how many files of each kind they hold, then the models that would be ripped (folder and name, stage and file), write nothing and stop |
-| `--dump files` | instead of ripping, write every stage's raw files to `<out>/_dump/files/<stage>/` (mgsrip reads that folder like the game) and stop |
 | `-q` | don't print every model / warning (warnings still go to `warnings.txt`) |
-| `-v`, `--verbose` | print more: what is being done, details, and a traceback for each model that fails |
 
 ### Names
 
