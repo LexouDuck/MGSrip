@@ -35,6 +35,7 @@ import pcx
 import stagedir
 from riplib import discimage
 from riplib import export as riplib_export
+from riplib.log import Log
 from stagedir import StageFile, ext_name
 
 VERSION = "0.1"
@@ -328,12 +329,8 @@ def main(argv=None):
     ap.add_argument("-q", "--quiet", action="store_true")
     a = ap.parse_args(argv)
 
-    warnings = []
-
-    def warn(msg):
-        warnings.append(msg)
-        if not a.quiet:
-            log("  warning: " + msg)
+    L = Log(quiet=a.quiet)
+    warn = L.warn
 
     jd = namesmod.find_joydict(a.names)
     names = namesmod.Names(jd)
@@ -417,7 +414,6 @@ def main(argv=None):
     used = {}
     rows = []
     os.makedirs(a.out, exist_ok=True)
-    n_ok = 0
     for e in unique.values():
         base = SAFE.sub("_", e.name)
         name = base
@@ -473,7 +469,6 @@ def main(argv=None):
                                       comment="Metal Gear Solid (PS1): %s" % e.name)
             if a.preview:
                 riplib_export.write_glb(folder, model, embed_textures=True, name="preview")
-            n_ok += 1
             missing = mesh.stats["missing_textures"]
             if missing:
                 warn("%s/%s: texture(s) not found: %s" % (e.stage, e.name, " ".join("%04x" % m for m in missing)))
@@ -486,12 +481,12 @@ def main(argv=None):
                          ",".join("%04x" % m for m in missing),
                          "flipped" if mesh.stats["normals_flipped"] else "kept",
                          str(max(0, len(mesh.anims) - 1)), ",".join(x.name for x in arcs)])
-            if not a.quiet:
-                log("  %-28s %-8s %3d parts %5d tris  %s%s" % (name, e.stage, len(e.model.parts), mesh.n_tris,
-                                                              "rigged" if mesh.rigged else "static",
-                                                              ", %d animations" % (len(mesh.anims) - 1) if len(mesh.anims) > 1 else ""))
+            internal = "%s/%s" % (e.stage, e.src_file.default_name())
+            if e.sub is not None:
+                internal += ":%04x.kmd" % e.sub[1]
+            L.model(os.path.relpath(folder, a.out).replace(os.sep, "/"), internal, model)
         except Exception as ex:  # noqa: BLE001
-            warn("%s/%s: export failed (%s: %s)" % (e.stage, e.name, type(ex).__name__, ex))
+            L.fail("%s/%s" % (e.stage, e.name), ex)
 
     with open(os.path.join(a.out, "manifest.tsv"), "w", encoding="utf-8", newline="\n") as f:
         f.write("\t".join(["model", "folder", "category", "label", "file_name", "file_id", "container", "stages", "joints", "parts",
@@ -499,11 +494,7 @@ def main(argv=None):
                            "normals", "animations", "motion_archives"]) + "\n")
         for r in rows:
             f.write("\t".join(r) + "\n")
-    if warnings:
-        with open(os.path.join(a.out, "warnings.txt"), "w", encoding="utf-8", newline="\n") as f:
-            f.write("\n".join(warnings) + "\n")
-    log("%d models written to %s in %.1fs (%d warnings%s)" % (
-        n_ok, a.out, time.time() - t0, len(warnings), ", see warnings.txt" if warnings else ""))
+    L.done(a.out)
     return 0
 
 
