@@ -7,9 +7,11 @@ the game's `STAGE.DIR` into ready-to-upload folders, one per model, each contain
 | file | contents |
 |---|---|
 | `<name>.gltf` + `<name>.bin` | glTF 2.0: the model in its rest pose; skinned to a skeleton (one joint per model part) when it has joints, with its animations |
-| `<name>.dae` | COLLADA 1.4.1, same content (animations only with `--dae-anims`) |
-| `<name>.obj` / `.mtl` | Wavefront OBJ, rest pose, one object per model part |
-| `<texture>.png` | the model's textures, under their original names (shared by all three formats) |
+| `<name>.glb` | with `--formats glb`: the same in one binary glTF file |
+| `<name>.dae` | with `--formats dae`: COLLADA 1.4.1, same content (animations only with `--dae-anims`) |
+| `<name>.obj` / `.mtl` | with `--formats obj`: Wavefront OBJ, rest pose, one object per model part |
+| `<name>.blend` | with `--formats blend`: the glTF imported into Blender, saved |
+| `<texture>.png` | the model's textures, under their original names (shared by all the formats) |
 | `preview.glb` | with `--preview`: the same model in a single binary glTF with its textures inside, for online previews |
 
 and a `manifest.tsv` in the output folder listing every model (name, original file, the
@@ -72,7 +74,7 @@ warning.
 | `--exe FILE` | the game's executable (e.g. `SLUS_005.94`), for the animations' easing curves; found on the disc, or next to `STAGE.DIR`, by default |
 | `--lit` | lit materials instead of unlit ones (see *Materials*) |
 | `--normals auto\|keep\|flip` | the stored normals: turn them round if most point away from their faces (default), keep them, or always turn them round |
-| `--no-gltf`, `--no-dae`, `--no-obj` | skip those formats |
+| `--formats LIST` | what to write for each model, comma-separated: `gltf` (`.gltf` + `.bin`), `glb`, `dae`, `obj`, `blend` (made by Blender from the glTF; Blender is found on the PATH or through `BLENDER`); `none` for the textures only. Default: `gltf` (`--format` is the same option) |
 | `--list` | list the stages and how many files of each kind they hold, write nothing |
 | `--dump files` | instead of ripping, write every stage's raw files to `<out>/_dump/files/<stage>/` (mgsrip reads that folder like the game) and stop |
 | `-q` | don't print every model / warning (warnings still go to `warnings.txt`) |

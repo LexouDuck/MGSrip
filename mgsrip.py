@@ -3,8 +3,8 @@
 mgsrip — batch model ripper for Metal Gear Solid (PlayStation).
 
 Rips every 3D model (.kmd, and the models packed in .zmd files) from the game's STAGE.DIR
-into one folder per model, each with .gltf/.bin, .dae and .obj/.mtl files and the model's
-textures as .png files beside them. See README.md.
+into one folder per model, each with a .gltf/.bin (or the --formats asked for: .glb, .dae,
+.obj/.mtl, .blend) and the model's textures as .png files beside them. See README.md.
 
     python mgsrip.py "Metal Gear Solid (Disc 1).cue" -o mgs_models
     python mgsrip.py STAGE.DIR -o mgs_models --only "sne_*,mgrex*"
@@ -36,6 +36,7 @@ import stagedir
 from riplib import discimage
 from riplib import export as riplib_export
 from riplib import cli
+from riplib.blend import BlendJobs
 from riplib.log import Log
 from stagedir import StageFile, ext_name
 
@@ -323,8 +324,7 @@ def main(argv=None):
     ap.add_argument("--normals", choices=["auto", "keep", "flip"], default="auto",
                     help="stored normals: auto (turn them round if most point away from their faces), "
                     "keep, flip")
-    for fmt in ("gltf", "dae", "obj"):
-        ap.add_argument("--no-" + fmt, action="store_true", help="don't write ." + fmt)
+    cli.add_formats(ap)
     ap.add_argument("--list", action="store_true", help="list stages and their files, write nothing")
     cli.add_dump(ap, DUMPS)
     ap.add_argument("-q", "--quiet", action="store_true")
@@ -412,6 +412,8 @@ def main(argv=None):
             unique[key] = e
     log("%d distinct models to write" % len(unique))
 
+    formats = cli.formats(a)
+    blends = BlendJobs(log=log)
     # folder names
     used = {}
     rows = []
@@ -466,9 +468,8 @@ def main(argv=None):
             extras = dict(source="Metal Gear Solid (PS1)", file="%s.%s" % (e.name, "kmd" if e.sub is None else "zmd"),
                           stages=e.stages, ripped_by="mgsrip " + VERSION)
             model = export.to_model(mesh, extras)
-            formats = [f for f in ("gltf", "dae", "obj") if not getattr(a, "no_" + f)]
             riplib_export.write_model(folder, model, formats, dae_anims=a.dae_anims,
-                                      comment="Metal Gear Solid (PS1): %s" % e.name)
+                                      comment="Metal Gear Solid (PS1): %s" % e.name, blend=blends)
             if a.preview:
                 riplib_export.write_glb(folder, model, embed_textures=True, name="preview")
             missing = mesh.stats["missing_textures"]
@@ -496,6 +497,8 @@ def main(argv=None):
                            "normals", "animations", "motion_archives"]) + "\n")
         for r in rows:
             f.write("\t".join(r) + "\n")
+    for err in blends.run():
+        L.warnings.append(err)
     L.done(a.out)
     return 0
 
