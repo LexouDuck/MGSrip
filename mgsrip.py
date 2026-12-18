@@ -325,10 +325,12 @@ def main(argv=None):
     cli.add_formats(ap)
     cli.add_list(ap)
     cli.add_dump(ap, DUMPS)
-    ap.add_argument("-q", "--quiet", action="store_true")
+    cli.add_verbose(ap)
+    ap.add_argument("-q", "--quiet", action="store_true", help="print nothing but the totals (warnings still go to "
+                    "warnings.txt)")
     a = ap.parse_args(argv)
 
-    L = Log(quiet=a.quiet)
+    L = Log(quiet=a.quiet, verbose=a.verbose)
     warn = L.warn
 
     jd = namesmod.find_joydict(a.names)

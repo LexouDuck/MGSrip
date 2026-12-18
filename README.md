@@ -76,6 +76,7 @@ warning.
 | `--list` | list the stages and how many files of each kind they hold, then the models that would be ripped (folder and name, stage and file), write nothing and stop |
 | `--dump files` | instead of ripping, write every stage's raw files to `<out>/_dump/files/<stage>/` (mgsrip reads that folder like the game) and stop |
 | `-q` | don't print every model / warning (warnings still go to `warnings.txt`) |
+| `-v`, `--verbose` | print more: what is being done, details, and a traceback for each model that fails |
 
 ### Names
 
