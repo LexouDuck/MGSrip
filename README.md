@@ -12,7 +12,6 @@ the game's `STAGE.DIR` into ready-to-upload folders, one per model, each contain
 | `<name>.obj` / `.mtl` | with `--formats obj`: Wavefront OBJ, rest pose, one object per model part |
 | `<name>.blend` | with `--formats blend`: the glTF imported into Blender, saved |
 | `<texture>.png` | the model's textures, under their original names (shared by all the formats) |
-| `preview.glb` | with `--preview`: the same model in a single binary glTF with its textures inside, for online previews |
 
 and a `manifest.tsv` in the output folder listing every model (name, original file, the
 stages it appears in, joint/part/polygon counts, textures, missing textures, and
@@ -22,7 +21,7 @@ does), plus `warnings.txt` when something couldn't be read.
 
 None of the formats contain their textures: they reference the PNG files beside them,
 since The Models Resource wants textures as separate files. Keep the PNGs next to the
-models when moving them. The one exception is `preview.glb` (with `--preview`).
+models when moving them.
 
 No GUI needed: plain Python 3.9+ with `numpy` and `Pillow`.
 
@@ -66,7 +65,6 @@ warning.
 | `--layout L` | output folders: `category` (default) `<category>/<label>/<model>`, `stage` `<stage>/<model>`, or `flat` `<model>` (see *Folders* below) |
 | `--flat` | same as `--layout flat` |
 | `--scale S` | metres per game unit (default 0.001: the game works in millimetres) |
-| `--preview` | also write `preview.glb` in each folder |
 | `--keep-duplicates` | write a model again for every stage it appears in |
 | `--anims matched\|all\|none` | motions for rigged models (see *Animations*); default `matched` |
 | `--no-root-motion` | don't move the root joint: walks stay in place, the body keeps its rest height |

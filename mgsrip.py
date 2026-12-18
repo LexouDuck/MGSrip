@@ -305,8 +305,6 @@ def main(argv=None):
     ap.add_argument("--flat", action="store_true", help="same as --layout flat")
     ap.add_argument("--scale", type=float, default=0.001, help="metres per game unit (default 0.001: the "
                     "game works in millimetres)")
-    ap.add_argument("--preview", action="store_true", help="also write preview.glb (textures embedded) in "
-                    "each folder, for online previews")
     ap.add_argument("--keep-duplicates", action="store_true", help="write a model again for every stage "
                     "it appears in (default: identical models are written once)")
     ap.add_argument("--lit", action="store_true", help="lit materials (default: unlit, showing the "
@@ -470,8 +468,6 @@ def main(argv=None):
             model = export.to_model(mesh, extras)
             riplib_export.write_model(folder, model, formats, dae_anims=a.dae_anims,
                                       comment="Metal Gear Solid (PS1): %s" % e.name, blend=blends)
-            if a.preview:
-                riplib_export.write_glb(folder, model, embed_textures=True, name="preview")
             missing = mesh.stats["missing_textures"]
             if missing:
                 warn("%s/%s: texture(s) not found: %s" % (e.stage, e.name, " ".join("%04x" % m for m in missing)))

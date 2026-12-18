@@ -4,7 +4,6 @@ Turn a parsed MGS model into a riplib.model.Model (to_model), which riplib.expor
   <name>.dae                 COLLADA 1.4.1 (same content)
   <name>.obj + <name>.mtl    Wavefront OBJ (bind pose, one object per part)
   <texture>.png              the textures, shared by all three (never embedded)
-  preview.glb (optional)     a single binary glTF with the textures inside, for previews
 
 Axes: the game's world is already right-handed and Y-up (its camera code takes
 (0, -4096, 0) as "down"), so coordinates are kept as they are; characters face +Z, glTF's
