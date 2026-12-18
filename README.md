@@ -216,8 +216,8 @@ from the stages it appears in instead (for the models the label table doesn't kn
 | `joints.py` | joint names, from the skeleton's shape |
 | `motion_names.py` | names of the motions the decompilation describes |
 | `areas.py` | area names, from the captions in the stage scripts (`.gcx`) |
-| `export.py` | glTF / COLLADA / OBJ writers |
-| `riplib/` | code shared by every *rip script (FF8rip, FF9rip, FFTrip, CvSotNrip, MGSrip, MPHDSrip, SotCrip, SC2rip; the same files in each): `discimage.py` + `ecm.py` read disc images (`.cue`/`.bin`/`.iso`/`.bin.ecm`), `ndsrom.py` DS ROMs |
+| `export.py` | a model as the riplib model (`riplib/model.py`), which `riplib/export.py` writes as glTF / COLLADA / OBJ |
+| `riplib/` | code shared by every *rip script (FF8rip, FF9rip, FFTrip, CvSotNrip, MGSrip, MPHDSrip, SotCrip, SC2rip; the same files in each): `discimage.py` + `ecm.py` read disc images (`.cue`/`.bin`/`.iso`/`.bin.ecm`), `ndsrom.py` DS ROMs; `model.py` is the model every ripper builds before writing files (nodes, meshes, skins, materials, animations), which `export.py` writes as glTF, GLB, COLLADA and OBJ |
 | `tools/make_test_stagedir.py` | builds a small made-up `STAGE.DIR` to test with |
 | `tools/render_gltf.py` | software-renders a `.gltf` to a PNG (from FFTrip, plus skinning) |
 

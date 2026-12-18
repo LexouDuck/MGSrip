@@ -34,6 +34,7 @@ import names as namesmod
 import pcx
 import stagedir
 from riplib import discimage
+from riplib import export as riplib_export
 from stagedir import StageFile, ext_name
 
 VERSION = "0.1"
@@ -464,17 +465,14 @@ def main(argv=None):
                 warn("%s/%s: no polygons, skipped" % (e.stage, e.name))
                 continue
             os.makedirs(folder, exist_ok=True)
-            export.write_textures(folder, mesh)
             extras = dict(source="Metal Gear Solid (PS1)", file="%s.%s" % (e.name, "kmd" if e.sub is None else "zmd"),
                           stages=e.stages, ripped_by="mgsrip " + VERSION)
-            if not a.no_gltf:
-                export.write_gltf(folder, mesh, extras)
-            if not a.no_dae:
-                export.write_dae(folder, mesh, a.dae_anims)
-            if not a.no_obj:
-                export.write_obj(folder, mesh, "Metal Gear Solid (PS1): %s" % e.name)
+            model = export.to_model(mesh, extras)
+            formats = [f for f in ("gltf", "dae", "obj") if not getattr(a, "no_" + f)]
+            riplib_export.write_model(folder, model, formats, dae_anims=a.dae_anims,
+                                      comment="Metal Gear Solid (PS1): %s" % e.name)
             if a.preview:
-                export.write_glb(os.path.join(folder, "preview.glb"), mesh, extras)
+                riplib_export.write_glb(folder, model, embed_textures=True, name="preview")
             n_ok += 1
             missing = mesh.stats["missing_textures"]
             if missing:
